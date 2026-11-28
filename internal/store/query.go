@@ -72,7 +72,12 @@ const sessionQuery = `
 		SELECT s.id, s.provider, p.id AS project_id, p.name AS project_name, p.root_path,
 			s.started_at, s.ended_at, s.last_event_at, s.end_reason,
 			CASE WHEN s.status = 'active' AND s.last_event_at < ? THEN 'abandoned' ELSE s.status END AS status,
-			s.model, s.cwd, s.transcript_path, s.prompt_count, s.tool_count, s.error_count
+			-- Hooks give no model for resumed and headless sessions, so fall back
+			-- to what the main thread last asked for.
+			coalesce(s.model, (SELECT a.model FROM api_requests a
+				WHERE a.session_id = s.id AND a.query_source IN ('repl_main_thread', 'sdk')
+				ORDER BY a.ts DESC LIMIT 1)) AS model,
+			s.cwd, s.transcript_path, s.prompt_count, s.tool_count, s.error_count
 		FROM sessions s LEFT JOIN projects p ON p.id = s.project_id)`
 
 // ListSessions returns matching sessions, most recently active first.

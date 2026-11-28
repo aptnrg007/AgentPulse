@@ -48,6 +48,31 @@ func TestAPIRequestsAndCoverage(t *testing.T) {
 		t.Errorf("since: %v %v", later, err)
 	}
 
+	// A session with no model from hooks takes the main thread's, not that of a
+	// background request.
+	request := func(id, source, model string, at int) usage.APIRequest {
+		return usage.APIRequest{RequestID: id, SessionID: "claude_code:without", Time: base.Add(time.Duration(at) * time.Second),
+			QuerySource: source, Model: model}
+	}
+	if got := session(t, s, "without").Model; got != "" {
+		t.Errorf("model = %q before any telemetry", got)
+	}
+	if err := s.IngestAPIRequests(ctx, []usage.APIRequest{request("m1", "sdk", "old", 101),
+		request("m2", "repl_main_thread", "main", 102), request("m3", "prompt_suggestion", "background", 103),
+		request("m4", "agent:builtin:Explore", "sub", 104)}); err != nil {
+		t.Fatal(err)
+	}
+	if got := session(t, s, "without").Model; got != "main" {
+		t.Errorf("model = %q, want the main thread's", got)
+	}
+	ingest(t, s, ev("without", event.SessionStarted, 105, data("model", "from-hooks")))
+	if got := session(t, s, "without").Model; got != "from-hooks" {
+		t.Errorf("model = %q, want the hooks'", got)
+	}
+	if _, err := s.db.Exec("DELETE FROM api_requests WHERE request_id LIKE 'm%'"); err != nil {
+		t.Fatal(err)
+	}
+
 	for since, want := range map[time.Time]usage.Coverage{
 		{}:                           {SessionsWithUsage: 2, SessionsWithoutUsage: 1},
 		base.Add(50 * time.Second):   {SessionsWithoutUsage: 1},
