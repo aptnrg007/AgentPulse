@@ -219,3 +219,32 @@ func TestTailWriter(t *testing.T) {
 		}
 	}
 }
+
+func TestRunPrunesAccordingToRetention(t *testing.T) {
+	for config, want := range map[string]int{
+		"[hook]\ndeadline_ms = 5000\n":                          1, // 90 days by default
+		"[hook]\ndeadline_ms = 5000\n[retention]\ndays = 0\n":   2,
+		"[hook]\ndeadline_ms = 5000\n[retention]\ndays = 400\n": 2,
+	} {
+		home := newHome(t, config)
+		db, err := store.Open(context.Background(), filepath.Join(home, store.DBFile))
+		if err != nil {
+			t.Fatal(err)
+		}
+		old, err := normalize([]byte(`{"session_id":"old","hook_event_name":"Stop"}`), time.Now().AddDate(0, 0, -100))
+		if err != nil {
+			t.Fatal(err)
+		}
+		old.Privacy.DetectorHits, old.Output = []event.DetectorHit{}, nil
+		if err := db.Ingest(context.Background(), old); err != nil {
+			t.Fatal(err)
+		}
+		if err := db.Close(); err != nil {
+			t.Fatal(err)
+		}
+		run(stop)
+		if got := events(t, home); len(got) != want {
+			t.Errorf("%q: %d events, want %d; log %s", config, len(got), want, logged(t, home))
+		}
+	}
+}

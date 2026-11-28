@@ -48,7 +48,8 @@ func (s *Store) Search(ctx context.Context, f SearchFilter) ([]Match, error) {
 	case text == "":
 	case utf8.RuneCountInString(text) >= trigram:
 		// Quoted, the text is one literal phrase and not a query language.
-		add(`e.id IN (SELECT event_id FROM search_index WHERE search_index MATCH ?)`,
+		add(`e.id IN (SELECT m.event_id FROM search_index i JOIN search_map m ON m.id = i.rowid
+			WHERE search_index MATCH ?)`,
 			`"`+strings.ReplaceAll(text, `"`, `""`)+`"`)
 	default:
 		add(`(instr(lower(coalesce(e.target, '')), lower(?)) > 0 OR EXISTS (SELECT 1 FROM findings x

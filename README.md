@@ -49,6 +49,8 @@ Usage arrives only while `serve` is running, from sessions started after the ins
 | `sessions list [--project] [--since 7d] [--limit 20] [--json]` | Sessions, most recent first |
 | `sessions show <id> [--json]` | One session and its timeline |
 | `sessions export <id> [-o file]` | A session's events as JSON Lines |
+| `sessions delete <id>` | Delete one session |
+| `data clear`, `data vacuum` | Delete everything recorded; erase deleted data from the database |
 | `events list [--session] [--kind] [--since] [--limit] [--json]` | Raw events |
 | `status` | Store anything waiting in the spool and summarize |
 | `doctor` | Check that recording works, with a fix for each problem |
@@ -85,6 +87,9 @@ scan_response_bytes = 262144
 
 [sessions]
 idle_timeout = "2h"   # an unfinished session this quiet is shown as abandoned
+
+[retention]
+days = 90             # sessions are deleted this long after their last event; 0 keeps all
 
 [log]
 level = "info"

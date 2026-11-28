@@ -32,7 +32,7 @@ func TestLoad(t *testing.T) {
 		{
 			name: "every key",
 			file: "[capture]\nprompts=true\ntool_inputs=true\n[hook]\ndeadline_ms=1\n" +
-				"max_stdin_bytes=2\nscan_response_bytes=0\n[sessions]\nidle_timeout=\"90m\"\n[log]\nlevel=\"debug\"\n",
+				"max_stdin_bytes=2\nscan_response_bytes=0\n[sessions]\nidle_timeout=\"90m\"\n[retention]\ndays=0\n[log]\nlevel=\"debug\"\n",
 			want: Config{
 				Capture:  Capture{Prompts: true, ToolInputs: true},
 				Hook:     Hook{DeadlineMS: 1, MaxStdinBytes: 2},
@@ -46,6 +46,7 @@ func TestLoad(t *testing.T) {
 		{name: "duration as number", file: "[sessions]\nidle_timeout = 7200\n", wantErr: "idle_timeout"},
 		{name: "negative duration", file: "[sessions]\nidle_timeout = \"-1h\"\n", wantErr: "sessions.idle_timeout must be positive"},
 		{name: "zero deadline", file: "[hook]\ndeadline_ms = 0\n", wantErr: "hook.deadline_ms must be positive"},
+		{name: "negative retention", file: "[retention]\ndays = -1\n", wantErr: "retention.days must be 0 to"},
 		{name: "bad level", file: "[log]\nlevel = \"loud\"\n", wantErr: "log.level must be one of"},
 		{name: "wrong type", file: "[capture]\nprompts = \"yes\"\n", wantErr: "prompts"},
 		{name: "not toml", file: "[capture\n", wantErr: "load"},

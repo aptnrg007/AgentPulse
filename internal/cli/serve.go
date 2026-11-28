@@ -1,17 +1,20 @@
 package cli
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
 	"os"
 	"os/signal"
 	"path/filepath"
+	"sync"
 	"syscall"
 	"time"
 
 	"github.com/spf13/cobra"
 
 	"github.com/aptnrg007/AgentPulse/internal/server"
+	"github.com/aptnrg007/AgentPulse/internal/store"
 )
 
 func serveCmd() *cobra.Command {
@@ -29,6 +32,8 @@ func serveCmd() *cobra.Command {
 				return err
 			}
 			defer a.db.Close()
+			var upkeep sync.WaitGroup
+			defer func() { stop(); upkeep.Wait() }()
 			log, closeLog, err := serveLogger(a.home, a.cfg.Log.Level)
 			if err != nil {
 				return err
@@ -43,6 +48,10 @@ func serveCmd() *cobra.Command {
 				fmt.Fprintln(cmd.ErrOrStderr(), "warning: spool replay failed:", err)
 			case replayed.Ingested+replayed.Rejected > 0:
 				fmt.Fprintf(out, "replayed %d spooled events, rejected %d\n", replayed.Ingested, replayed.Rejected)
+			}
+
+			if days := a.cfg.Retention.Days; days > 0 {
+				upkeep.Go(func() { prune(ctx, a.db, days, log) })
 			}
 
 			listener, err := server.Listen(port)
@@ -92,4 +101,27 @@ func serveLogger(home, level string) (*slog.Logger, func(), error) {
 		return nil, nil, fmt.Errorf("open log: %w", err)
 	}
 	return slog.New(slog.NewJSONHandler(f, &slog.HandlerOptions{Level: lvl})), func() { _ = f.Close() }, nil
+}
+
+// pruneCheck is how often serve looks whether the daily pruning is due.
+const pruneCheck = time.Hour
+
+// prune applies the retention setting until ctx ends.
+func prune(ctx context.Context, db *store.Store, days int, log *slog.Logger) {
+	ticker := time.NewTicker(pruneCheck)
+	defer ticker.Stop()
+	for {
+		now := time.Now()
+		switch deleted, err := db.PruneIfDue(ctx, now, now.AddDate(0, 0, -days)); {
+		case err != nil && ctx.Err() == nil:
+			log.Warn("pruning failed", "error", err.Error())
+		case deleted.Sessions > 0:
+			log.Info("pruned old sessions", "sessions", deleted.Sessions, "events", deleted.Events)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
 }

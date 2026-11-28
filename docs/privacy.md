@@ -120,7 +120,23 @@ if capture was on. What happens to that file is up to you.
 `install` also writes backups of your Claude settings file next to it. They
 contain whatever the file contained.
 
-## Removing data
+## Retention and removing data
 
-`agentpulse uninstall claude` stops recording. There is no command to delete data
-yet: remove `~/.agentpulse/`.
+**By default, sessions are deleted 90 days after their last event.** The hook or
+`serve` does this at most once a day, a little at a time, with their events,
+findings and usage. Set `[retention] days` to change it, or to `0` to keep
+everything. Pruned data is removed from the tables; the space and the old bytes
+are reused over time, and `data vacuum` erases them at once.
+
+| Command | Removes |
+| --- | --- |
+| `agentpulse sessions delete <id>` | one session |
+| `agentpulse data clear` | everything recorded, the spool, the logs and `raw/`; settings, rules, prices and the key stay |
+| `agentpulse data vacuum` | what has already been deleted, from the database files |
+
+`sessions delete` and `data clear` also rebuild the database, so the deleted text
+is not left in its files. If another process is using it, they say so: stop
+`serve` and run `data vacuum`. Files you exported, backups of your Claude
+settings, and Claude Code's own transcripts are not touched.
+
+`agentpulse uninstall claude` stops recording.

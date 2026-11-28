@@ -16,10 +16,11 @@ import (
 
 // Config is the effective configuration: defaults overlaid with config.toml.
 type Config struct {
-	Capture  Capture  `toml:"capture"`
-	Hook     Hook     `toml:"hook"`
-	Sessions Sessions `toml:"sessions"`
-	Log      Log      `toml:"log"`
+	Capture   Capture   `toml:"capture"`
+	Hook      Hook      `toml:"hook"`
+	Sessions  Sessions  `toml:"sessions"`
+	Retention Retention `toml:"retention"`
+	Log       Log       `toml:"log"`
 }
 
 // Capture enables persisting content, which is off by default.
@@ -38,6 +39,13 @@ type Hook struct {
 // Sessions controls how sessions are reported.
 type Sessions struct {
 	IdleTimeout Duration `toml:"idle_timeout"`
+}
+
+// Retention says how long recorded data is kept.
+type Retention struct {
+	// Days is how long after its last event a session is deleted. 0 keeps
+	// everything.
+	Days int `toml:"days"`
 }
 
 // Log controls the log files.
@@ -63,6 +71,9 @@ func (d Duration) MarshalText() ([]byte, error) {
 	return []byte(time.Duration(d).String()), nil
 }
 
+// maxRetentionDays keeps the cutoff within what a time can hold.
+const maxRetentionDays = 36500
+
 var logLevels = []string{"debug", "info", "warn", "error"}
 
 // Default returns the configuration used when config.toml says nothing.
@@ -73,8 +84,9 @@ func Default() Config {
 			MaxStdinBytes:     4 << 20,
 			ScanResponseBytes: 256 << 10,
 		},
-		Sessions: Sessions{IdleTimeout: Duration(2 * time.Hour)},
-		Log:      Log{Level: "info"},
+		Sessions:  Sessions{IdleTimeout: Duration(2 * time.Hour)},
+		Retention: Retention{Days: 90},
+		Log:       Log{Level: "info"},
 	}
 }
 
@@ -131,6 +143,9 @@ func (c Config) validate() error {
 	positive("hook.deadline_ms", int64(c.Hook.DeadlineMS))
 	positive("hook.max_stdin_bytes", int64(c.Hook.MaxStdinBytes))
 	positive("sessions.idle_timeout", int64(c.Sessions.IdleTimeout))
+	if c.Retention.Days < 0 || c.Retention.Days > maxRetentionDays {
+		errs = append(errs, fmt.Errorf("retention.days must be 0 to %d", maxRetentionDays))
+	}
 	if c.Hook.ScanResponseBytes < 0 {
 		errs = append(errs, errors.New("hook.scan_response_bytes must not be negative"))
 	}

@@ -43,7 +43,7 @@ func sessionsCmd() *cobra.Command {
 		Args:  cobra.NoArgs,
 		RunE:  func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 	}
-	cmd.AddCommand(sessionsListCmd(), sessionsShowCmd(), sessionsExportCmd())
+	cmd.AddCommand(sessionsListCmd(), sessionsShowCmd(), sessionsExportCmd(), sessionsDeleteCmd())
 	return cmd
 }
 
