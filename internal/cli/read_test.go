@@ -186,11 +186,11 @@ func healthy(t *testing.T) (userFile, projectFile, home string) {
 	executable = func() (string, error) { return binary, nil }
 	execute(t, "install", "claude")
 
-	oldManaged, oldVersion := managedSettings, claudeVersion
-	t.Cleanup(func() { managedSettings, claudeVersion = oldManaged, oldVersion })
+	oldManaged, oldVersion := claude.ManagedSettings, claude.InstalledVersion
+	t.Cleanup(func() { claude.ManagedSettings, claude.InstalledVersion = oldManaged, oldVersion })
 	managed := filepath.Join(dir, "managed-settings.json")
-	managedSettings = func() string { return managed }
-	claudeVersion = func(context.Context) (string, error) { return claude.TestedVersion + " (Claude Code)\n", nil }
+	claude.ManagedSettings = func() string { return managed }
+	claude.InstalledVersion = func(context.Context) (string, error) { return claude.TestedVersion + " (Claude Code)\n", nil }
 	return userFile, projectFile, home
 }
 
@@ -276,7 +276,7 @@ func TestDoctorFindings(t *testing.T) {
 		}, "✗", "disableAllHooks is true"},
 		{"disabled locally", func(t *testing.T, e env) { write(t, e.project, `{"disableAllHooks":true}`, 0o600) },
 			"✗", "disableAllHooks is true"},
-		{"managed hooks only", func(t *testing.T, e env) { write(t, managedSettings(), `{"allowManagedHooksOnly":true}`, 0o600) },
+		{"managed hooks only", func(t *testing.T, e env) { write(t, claude.ManagedSettings(), `{"allowManagedHooksOnly":true}`, 0o600) },
 			"!", "allowManagedHooksOnly"},
 		{"corrupt database", func(t *testing.T, e env) {
 			for _, suffix := range []string{"-wal", "-shm"} {
@@ -291,10 +291,10 @@ func TestDoctorFindings(t *testing.T) {
 		{"stale", func(*testing.T, env) { now = func() time.Time { return seedStart.Add(30 * 24 * time.Hour) } },
 			"!", "last event: 29 days ago"},
 		{"newer claude", func(*testing.T, env) {
-			claudeVersion = func(context.Context) (string, error) { return "9.0.0 (Claude Code)", nil }
+			claude.InstalledVersion = func(context.Context) (string, error) { return "9.0.0 (Claude Code)", nil }
 		}, "!", "9.0.0 is newer"},
 		{"no claude", func(*testing.T, env) {
-			claudeVersion = func(context.Context) (string, error) { return "", os.ErrNotExist }
+			claude.InstalledVersion = func(context.Context) (string, error) { return "", os.ErrNotExist }
 		}, "!", "could not be read"},
 	}
 	for _, tt := range tests {

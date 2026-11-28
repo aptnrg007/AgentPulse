@@ -249,7 +249,7 @@ counts; documentation is a lead.
 ## P1 — Provider architecture
 
 - [x] **P1.1** `internal/settings`: the JSON splicer, diff and backup/atomic write, moved out of the Claude adapter.
-- [ ] **P1.2** `internal/provider` with a static registry; Claude behind it; one shared hook pipeline; `install`, `status` and `doctor` by provider.
+- [x] **P1.2** `internal/provider` with a static registry; Claude behind it; one shared hook pipeline; `install`, `status` and `doctor` by provider.
 - [ ] **P1.3** Grok guard: `hook claude` records nothing for a Grok payload.
 - AC: existing tests and golden files pass unchanged; a v0.1.0 install still records.
 

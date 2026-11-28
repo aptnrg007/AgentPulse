@@ -1,14 +1,14 @@
 package cli
 
 import (
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 
 	"github.com/spf13/cobra"
 
-	"github.com/aptnrg007/AgentPulse/internal/provider/claude"
+	"github.com/aptnrg007/AgentPulse/internal/provider"
+	"github.com/aptnrg007/AgentPulse/internal/provider/registry"
 	"github.com/aptnrg007/AgentPulse/internal/settings"
 )
 
@@ -21,89 +21,81 @@ var executable = func() (string, error) {
 	return filepath.EvalSymlinks(path)
 }
 
-// userSettings and projectSettings are the files install can edit.
-func userSettings() (string, error) {
-	dir, err := claude.ConfigDir()
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(dir, "settings.json"), nil
-}
-
-func projectSettings() (string, error) {
-	dir, err := os.Getwd()
-	if err != nil {
-		return "", fmt.Errorf("find working directory: %w", err)
-	}
-	return filepath.Join(dir, ".claude", "settings.local.json"), nil
-}
-
 func installCmd() *cobra.Command {
-	var withUsage bool
-	cmd := providerCmd("install", "Register AgentPulse's hooks", func(path string) (settings.Change, error) {
-		binary, err := executable()
-		if err != nil {
-			return settings.Change{}, err
-		}
-		endpoint := ""
-		if withUsage {
-			endpoint = claude.DefaultLogsEndpoint
-		}
-		return claude.PlanInstall(path, binary, endpoint)
-	}, "installed in", "already installed in")
+	cmd := verbCmd("install", "Register AgentPulse's hooks")
+	for _, p := range registry.All() {
+		var withUsage bool
+		sub := providerCmd(p, "Register AgentPulse's hooks", func(path string, project bool) (settings.Change, error) {
+			binary, err := executable()
+			if err != nil {
+				return settings.Change{}, err
+			}
+			return p.PlanInstall(path, provider.InstallOptions{Binary: binary, Project: project, Usage: withUsage})
+		}, "installed in", "already installed in")
 
-	claudeCmd := cmd.Commands()[0]
-	claudeCmd.Flags().BoolVar(&withUsage, "usage", false, "also export token usage to `agentpulse serve`")
-	run := claudeCmd.RunE
-	claudeCmd.RunE = func(c *cobra.Command, args []string) error {
-		if withUsage && c.Flags().Changed("project") {
-			return errors.New("--usage needs the user settings: Claude Code ignores telemetry exporter variables in project files")
+		usage, hasUsage := p.(provider.UsageSetup)
+		if hasUsage {
+			sub.Flags().BoolVar(&withUsage, "usage", false, "also export token usage to `agentpulse serve`")
 		}
-		if err := run(c, args); err != nil {
-			return err
+		run := sub.RunE
+		sub.RunE = func(c *cobra.Command, args []string) error {
+			if err := run(c, args); err != nil {
+				return err
+			}
+			if dryRun, err := c.Flags().GetBool("dry-run"); err != nil || dryRun {
+				return err
+			}
+			// Create or upgrade the database now: a hook has too little time
+			// for it on a slow machine.
+			if a, err := openApp(c.Context()); err != nil {
+				fmt.Fprintln(c.ErrOrStderr(), "warning: the database is not ready:", err)
+			} else if err := a.db.Close(); err != nil {
+				return fmt.Errorf("close database: %w", err)
+			}
+			if withUsage && hasUsage {
+				_, err := fmt.Fprintln(c.OutOrStdout(), usage.UsageNote())
+				return err
+			}
+			return nil
 		}
-		if dryRun, err := c.Flags().GetBool("dry-run"); err != nil || dryRun {
-			return err
-		}
-		// Create or upgrade the database now: a hook has too little time for
-		// it on a slow machine.
-		if a, err := openApp(c.Context()); err != nil {
-			fmt.Fprintln(c.ErrOrStderr(), "warning: the database is not ready:", err)
-		} else if err := a.db.Close(); err != nil {
-			return fmt.Errorf("close database: %w", err)
-		}
-		if withUsage {
-			_, err := fmt.Fprintln(c.OutOrStdout(), "Usage is recorded only while `agentpulse serve` runs. "+
-				"Restart running Claude Code sessions to start sending it.")
-			return err
-		}
-		return nil
+		cmd.AddCommand(sub)
 	}
 	return cmd
 }
 
 func uninstallCmd() *cobra.Command {
-	return providerCmd("uninstall", "Remove AgentPulse's hooks", claude.PlanUninstall,
-		"removed from", "nothing to remove from")
+	cmd := verbCmd("uninstall", "Remove AgentPulse's hooks")
+	for _, p := range registry.All() {
+		cmd.AddCommand(providerCmd(p, "Remove AgentPulse's hooks",
+			func(path string, _ bool) (settings.Change, error) { return p.PlanUninstall(path) },
+			"removed from", "nothing to remove from"))
+	}
+	return cmd
 }
 
-// providerCmd builds `<verb> claude [--project] [--dry-run]`.
-func providerCmd(verb, short string, plan func(string) (settings.Change, error), done, nothing string) *cobra.Command {
+func verbCmd(verb, short string) *cobra.Command {
+	return &cobra.Command{
+		Use:   verb,
+		Short: short,
+		Args:  cobra.NoArgs,
+		RunE:  func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
+	}
+}
+
+// providerCmd builds `<verb> <provider> [--project] [--dry-run]`.
+func providerCmd(p provider.Provider, short string, plan func(path string, project bool) (settings.Change, error),
+	done, nothing string) *cobra.Command {
 	var project, dryRun bool
-	claudeCmd := &cobra.Command{
-		Use:   "claude",
-		Short: short + " in Claude Code's settings",
+	cmd := &cobra.Command{
+		Use:   p.Command(),
+		Short: short + " in " + p.Name() + "'s settings",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			locate := userSettings
-			if project {
-				locate = projectSettings
-			}
-			path, err := locate()
+			path, err := p.SettingsFile(project)
 			if err != nil {
 				return err
 			}
-			change, err := plan(path)
+			change, err := plan(path, project)
 			if err != nil {
 				return err
 			}
@@ -133,15 +125,8 @@ func providerCmd(verb, short string, plan func(string) (settings.Change, error),
 			return err
 		},
 	}
-	claudeCmd.Flags().BoolVar(&project, "project", false, "use ./.claude/settings.local.json instead of the user settings")
-	claudeCmd.Flags().BoolVar(&dryRun, "dry-run", false, "show the change without making it")
 
-	cmd := &cobra.Command{
-		Use:   verb,
-		Short: short,
-		Args:  cobra.NoArgs,
-		RunE:  func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
-	}
-	cmd.AddCommand(claudeCmd)
+	cmd.Flags().BoolVar(&project, "project", false, "use the project's settings in this directory instead of the user settings")
+	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "show the change without making it")
 	return cmd
 }

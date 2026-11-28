@@ -1,6 +1,6 @@
-// Package hook implements `agentpulse hook`, which Claude Code runs for every
-// event. Nothing here may fail loudly: no stdout, no non-zero exit, no panic,
-// and no waiting past the deadline.
+// Package hook implements `agentpulse hook`, which a coding agent runs for
+// every event. Nothing here may fail loudly: no stdout, no non-zero exit, no
+// panic, and no waiting past the deadline.
 package hook
 
 import (
@@ -12,7 +12,6 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"regexp"
 	"sync/atomic"
 	"time"
 
@@ -20,7 +19,7 @@ import (
 	"github.com/aptnrg007/AgentPulse/internal/event"
 	"github.com/aptnrg007/AgentPulse/internal/gitrepo"
 	"github.com/aptnrg007/AgentPulse/internal/privacy"
-	"github.com/aptnrg007/AgentPulse/internal/provider/claude"
+	"github.com/aptnrg007/AgentPulse/internal/provider"
 	"github.com/aptnrg007/AgentPulse/internal/security"
 	"github.com/aptnrg007/AgentPulse/internal/store"
 )
@@ -36,11 +35,8 @@ const (
 	gitTimeout = 60 * time.Millisecond
 )
 
-// normalize is replaced in tests.
-var normalize = claude.Normalize
-
 // Run handles one hook invocation. Failures are logged, never returned.
-func Run(ctx context.Context, stdin io.Reader) {
+func Run(ctx context.Context, p provider.Provider, stdin io.Reader) {
 	start := time.Now()
 	logger := slog.New(slog.DiscardHandler)
 	defer func() {
@@ -68,7 +64,7 @@ func Run(ctx context.Context, stdin io.Reader) {
 	work, cancel := context.WithDeadline(ctx, deadline.Add(-reserve))
 	defer cancel()
 
-	h := &handler{home: home, cfg: cfg, log: logger, deadline: deadline, normalize: normalize}
+	h := &handler{home: home, cfg: cfg, log: logger, deadline: deadline, provider: p}
 	ready := make(chan event.Envelope, 1) // the event, once safe to write
 	done := make(chan error, 1)
 	go func() {
@@ -117,9 +113,7 @@ type handler struct {
 	log      *slog.Logger
 	deadline time.Time
 	stored   atomic.Bool // the current event is in the database
-	// normalize is copied so that a goroutine left behind by the deadline
-	// never reads the package variable.
-	normalize func([]byte, time.Time) (event.Envelope, error)
+	provider provider.Provider
 }
 
 func (h *handler) process(ctx context.Context, stdin io.Reader, ready chan<- event.Envelope) error {
@@ -206,16 +200,16 @@ func (h *handler) read(stdin io.Reader) (event.Envelope, error) {
 			return event.Envelope{}, fmt.Errorf("read stdin: %w", err)
 		}
 		head = payload[:limit]
-		if payload, err = claude.Salvage(head, tail.buf); err != nil {
+		if payload, err = h.provider.Salvage(head, tail.buf); err != nil {
 			return event.Envelope{}, fmt.Errorf("payload over %d bytes: %w", limit, err)
 		}
 	}
 
-	e, err := h.normalize(payload, receivedAt)
+	e, err := h.provider.Normalize(payload, receivedAt)
 	if err != nil {
 		return event.Envelope{}, err
 	}
-	e.Provider.Version = event.NullString(claudeVersion(os.Getenv))
+	e.Provider.Version = event.NullString(h.provider.Version(os.Getenv))
 	if head != nil {
 		e.ProviderData["truncated"] = true
 		e.Output = head // scanned for secrets, then discarded
@@ -268,23 +262,6 @@ func (w *tailWriter) Write(p []byte) (int, error) {
 		w.buf = w.buf[:copy(w.buf, w.buf[over:])]
 	}
 	return len(p), nil
-}
-
-var (
-	versionName = regexp.MustCompile(`^\d+\.\d+\.\d+$`)
-	aiAgent     = regexp.MustCompile(`^claude-code_(\d+)-(\d+)-(\d+)_`)
-)
-
-// claudeVersion reads the Claude Code version from the environment, if it is
-// there. Neither variable is documented for hooks.
-func claudeVersion(getenv func(string) string) string {
-	if v := filepath.Base(getenv("CLAUDE_CODE_EXECPATH")); versionName.MatchString(v) {
-		return v
-	}
-	if m := aiAgent.FindStringSubmatch(getenv("AI_AGENT")); m != nil {
-		return m[1] + "." + m[2] + "." + m[3]
-	}
-	return ""
 }
 
 // newLogger logs JSON to <home>/logs/hook.log, or nowhere. Messages must never

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/aptnrg007/AgentPulse/internal/event"
+	"github.com/aptnrg007/AgentPulse/internal/provider/claude"
 	"github.com/aptnrg007/AgentPulse/internal/store"
 )
 
@@ -80,7 +81,7 @@ func replay(t *testing.T, home string) {
 	}
 }
 
-func run(payload string) { Run(context.Background(), strings.NewReader(payload)) }
+func run(payload string) { Run(context.Background(), claude.Adapter{}, strings.NewReader(payload)) }
 
 const stop = `{"session_id":"s1","hook_event_name":"Stop","prompt_id":"p1","cwd":"/w"}`
 
@@ -156,7 +157,7 @@ func TestRunGivesUpOnStalledStdin(t *testing.T) {
 	r, w := io.Pipe()
 	defer w.Close()
 	start := time.Now()
-	Run(context.Background(), r)
+	Run(context.Background(), claude.Adapter{}, r)
 	if elapsed := time.Since(start); elapsed > 500*time.Millisecond {
 		t.Errorf("took %v", elapsed)
 	}
@@ -165,11 +166,14 @@ func TestRunGivesUpOnStalledStdin(t *testing.T) {
 	}
 }
 
+// panicking is a provider whose parser quotes the payload in a panic.
+type panicking struct{ claude.Adapter }
+
+func (panicking) Normalize(p []byte, _ time.Time) (event.Envelope, error) { panic(string(p)) }
+
 func TestRunRecoversFromPanics(t *testing.T) {
 	home := newHome(t, "")
-	defer func(old func([]byte, time.Time) (event.Envelope, error)) { normalize = old }(normalize)
-	normalize = func(p []byte, _ time.Time) (event.Envelope, error) { panic(string(p)) }
-	run(`TOPSECRET`)
+	Run(context.Background(), panicking{}, strings.NewReader(`TOPSECRET`))
 	if log := logged(t, home); !strings.Contains(log, "panic: string") || strings.Contains(log, "TOPSECRET") {
 		t.Errorf("log = %s", log)
 	}
@@ -209,19 +213,6 @@ func TestRunOversizedPayload(t *testing.T) {
 	}
 }
 
-func TestClaudeVersion(t *testing.T) {
-	for _, tt := range []struct{ execPath, aiAgent, want string }{
-		{"/x/claude/versions/2.1.332", "", "2.1.332"},
-		{"/usr/bin/claude", "claude-code_2-1-301_agent", "2.1.301"},
-		{"", "something-else", ""},
-	} {
-		env := map[string]string{"CLAUDE_CODE_EXECPATH": tt.execPath, "AI_AGENT": tt.aiAgent}
-		if got := claudeVersion(func(k string) string { return env[k] }); got != tt.want {
-			t.Errorf("%+v: got %q", tt, got)
-		}
-	}
-}
-
 func TestTailWriter(t *testing.T) {
 	long := strings.Repeat("0123456789", tailBytes)
 	for _, chunk := range []int{1, 7, tailBytes, len(long)} {
@@ -248,7 +239,7 @@ func TestRunPrunesAccordingToRetention(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		old, err := normalize([]byte(`{"session_id":"old","hook_event_name":"Stop"}`), time.Now().AddDate(0, 0, -100))
+		old, err := claude.Normalize([]byte(`{"session_id":"old","hook_event_name":"Stop"}`), time.Now().AddDate(0, 0, -100))
 		if err != nil {
 			t.Fatal(err)
 		}
