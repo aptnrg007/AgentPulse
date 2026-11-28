@@ -9,6 +9,8 @@ import (
 	"io/fs"
 	"os"
 	"strings"
+
+	"github.com/aptnrg007/AgentPulse/internal/settings"
 )
 
 // envSuffix names the file listing the env keys install added.
@@ -38,8 +40,8 @@ func installEnv(doc []byte, endpoint string) ([]byte, []string, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	env := root.child("env")
-	if env != nil && env.kind != '{' {
+	env := root.Child("env")
+	if env != nil && env.Kind != '{' {
 		return nil, nil, errors.New(`"env" is not an object`)
 	}
 
@@ -47,15 +49,15 @@ func installEnv(doc []byte, endpoint string) ([]byte, []string, error) {
 	var missing []envVar
 	var conflicts []string
 	for _, v := range want {
-		switch current := env.child(v.key); {
+		switch current := env.Child(v.key); {
 		case current == nil:
 			missing = append(missing, v)
-		case stringAt(doc, current) != v.value:
+		case settings.StringAt(doc, current) != v.value:
 			conflicts = append(conflicts, v.key)
 		}
 	}
 	// Logs already exported, but not here: adding the endpoint would move them.
-	if env.child("OTEL_LOGS_EXPORTER") != nil && env.child("OTEL_EXPORTER_OTLP_LOGS_ENDPOINT") == nil {
+	if env.Child("OTEL_LOGS_EXPORTER") != nil && env.Child("OTEL_EXPORTER_OTLP_LOGS_ENDPOINT") == nil {
 		conflicts = append(conflicts, "OTEL_LOGS_EXPORTER")
 	}
 	if len(conflicts) > 0 {
@@ -73,15 +75,15 @@ func installEnv(doc []byte, endpoint string) ([]byte, []string, error) {
 			all = append(all, fmt.Sprintf("%q:%q", v.key, v.value))
 			added = append(added, v.key)
 		}
-		doc, err = appendMember(doc, root, root, "env", []byte("{"+strings.Join(all, ",")+"}"))
+		doc, err = settings.AppendMember(doc, root, root, "env", []byte("{"+strings.Join(all, ",")+"}"))
 		return doc, added, err
 	}
 	for _, v := range missing {
-		value, err := marshal(v.value)
+		value, err := settings.Marshal(v.value)
 		if err != nil {
 			return nil, nil, err
 		}
-		if doc, err = appendMember(doc, root, root.child("env"), v.key, value); err != nil {
+		if doc, err = settings.AppendMember(doc, root, root.Child("env"), v.key, value); err != nil {
 			return nil, nil, err
 		}
 		if root, err = load(doc); err != nil {
@@ -105,15 +107,15 @@ func uninstallEnv(doc []byte, keys []string, endpoint string) ([]byte, error) {
 		if err != nil {
 			return nil, err
 		}
-		env := root.child("env")
-		current := env.child(keys[i])
-		if current == nil || stringAt(doc, current) != ours[keys[i]] {
+		env := root.Child("env")
+		current := env.Child(keys[i])
+		if current == nil || settings.StringAt(doc, current) != ours[keys[i]] {
 			continue
 		}
-		if len(env.members) == 1 {
-			doc = removeMember(doc, root, root.get("env"))
+		if len(env.Members) == 1 {
+			doc = settings.RemoveMember(doc, root, root.Get("env"))
 		} else {
-			doc = removeMember(doc, env, env.get(keys[i]))
+			doc = settings.RemoveMember(doc, env, env.Get(keys[i]))
 		}
 	}
 	return doc, nil

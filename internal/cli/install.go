@@ -9,6 +9,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/aptnrg007/AgentPulse/internal/provider/claude"
+	"github.com/aptnrg007/AgentPulse/internal/settings"
 )
 
 // executable is replaced in tests, where the binary has another name.
@@ -39,10 +40,10 @@ func projectSettings() (string, error) {
 
 func installCmd() *cobra.Command {
 	var withUsage bool
-	cmd := providerCmd("install", "Register AgentPulse's hooks", func(path string) (claude.Change, error) {
+	cmd := providerCmd("install", "Register AgentPulse's hooks", func(path string) (settings.Change, error) {
 		binary, err := executable()
 		if err != nil {
-			return claude.Change{}, err
+			return settings.Change{}, err
 		}
 		endpoint := ""
 		if withUsage {
@@ -87,7 +88,7 @@ func uninstallCmd() *cobra.Command {
 }
 
 // providerCmd builds `<verb> claude [--project] [--dry-run]`.
-func providerCmd(verb, short string, plan func(string) (claude.Change, error), done, nothing string) *cobra.Command {
+func providerCmd(verb, short string, plan func(string) (settings.Change, error), done, nothing string) *cobra.Command {
 	var project, dryRun bool
 	claudeCmd := &cobra.Command{
 		Use:   "claude",
@@ -116,7 +117,7 @@ func providerCmd(verb, short string, plan func(string) (claude.Change, error), d
 					_, err = fmt.Fprintln(out, "would delete", path)
 					return err
 				}
-				_, err = fmt.Fprint(out, claude.UnifiedDiff(path, change.Before, change.After))
+				_, err = fmt.Fprint(out, settings.UnifiedDiff(path, change.Before, change.After))
 				return err
 			}
 			backup, err := change.Apply()
