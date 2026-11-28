@@ -1,0 +1,23 @@
+{
+  "received_at": "2026-11-28T07:14:04.32804486Z",
+  "claude_version": "2.1.332",
+  "payload": {
+    "agent_id": "aa84e4784cb66ba7d",
+    "agent_type": "Explore",
+    "cwd": "/home/user/projects/session-test",
+    "effort": {
+      "level": "medium"
+    },
+    "hook_event_name": "PreToolUse",
+    "permission_mode": "auto",
+    "prompt_id": "0206f85a-68e9-4921-af39-29cb19c45ff1",
+    "scratchpad_dir": "/tmp/claude-1000/-home-user-projects/56630622-6b22-4cd3-8d1b-3c45b0ba2074/scratchpad",
+    "session_id": "56630622-6b22-4cd3-8d1b-3c45b0ba2074",
+    "tool_input": {
+      "message": "lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor lorem ipsum dolor sit amet consectetur adipiscing el\n\n sed do eiusmod tempor lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor lorem ipsum dolor sit amet consectet\nr adipiscing elit sed do eiusmod tempor lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor lorem ipsum dolor sit amet consectetur adip\nscing elit sed do eiusmod tempor lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempo\n lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor lorem ipsum dolor sit amet consectetur adipisc\nng elit sed do eiusmod tempor lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor lorem ipsum dolor sit amet consectetur adipiscing elit s\n"
+    },
+    "tool_name": "SubagentHandback",
+    "tool_use_id": "toolu_014D7FzsVoXtb7Y8MYVUaK6x",
+    "transcript_path": "/home/user/.claude/projects/-home-user-projects/56630622-6b22-4cd3-8d1b-3c45b0ba2074.jsonl"
+  }
+}

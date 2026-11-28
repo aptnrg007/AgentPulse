@@ -6,7 +6,7 @@ The first target is narrower: **M1 is done when `agentpulse install claude` foll
 
 Rules: one task at a time, tick it when its acceptance criteria pass, and **stop for review at the end of each milestone** (see CLAUDE.md).
 
-Status: M0 in progress; 0.3 waits for the recordings from the 0.2 human step.
+Status: M0 in progress; 0.5 waits for a second recording round (permission prompts, /clear, /compact, Grep). The 0.4 probe was written ahead of 0.3.
 
 ---
 
@@ -55,7 +55,7 @@ Purpose: replace assumptions with real payloads before any schema is final. Code
   - Also write `scripts/register-recorder.sh`, which prints (does not apply) the settings JSON registering the recorder for these 15 events: SessionStart, SessionEnd, UserPromptSubmit, PreToolUse, PostToolUse, PostToolUseFailure, PermissionRequest, PermissionDenied, SubagentStart, SubagentStop, Stop, StopFailure, PreCompact, PostCompact, Notification. Use matcher `"*"` where matchers apply, and exec form (`command` = absolute binary path, `args: ["hook","record"]`, `timeout: 5`).
   - AC: unit test covering stdin to file, oversized input truncation, and a garbage-input-still-exits-0 case.
   - **Human step:** I'll add the config to `~/.claude/settings.json` by hand and run 3 or more sessions: a normal edit/test loop, a subagent, a denied permission, a failing Bash command, `/clear`, `/compact`. I'll also record `claude --version`.
-- [ ] **0.3 Anonymizer.** `scripts/anonymize` (a Go program under `scripts/anonymize/`) copies `raw/` into `internal/provider/claude/testdata/<claude-version>/<event>/NN.json`. It replaces the home dir, username and hostname with placeholders, replaces prompt text and file contents with lorem text of the same length, keeps `tool_name`, the structure and IDs, and plants 3 fake secrets (an AWS-key-shaped string, a GitHub token and a PEM header) into one prompt and one Read response so later redaction tests have real-shaped inputs.
+- [x] **0.3 Anonymizer.** `scripts/anonymize` (a Go program under `scripts/anonymize/`) copies `raw/` into `internal/provider/claude/testdata/<claude-version>/<event>/NN.json`. It replaces the home dir, username and hostname with placeholders, replaces prompt text and file contents with lorem text of the same length, keeps `tool_name`, the structure and IDs, and plants 3 fake secrets (an AWS-key-shaped string, a GitHub token and a PEM header) into one prompt and one Read response so later redaction tests have real-shaped inputs.
   - AC: `grep -r "<my username>"` over testdata finds nothing. At least one fixture exists per event type observed.
 - [ ] **0.4 OTel probe.** Write a throwaway `scripts/otlp-dump/`, an HTTP server on 127.0.0.1:4318 that accepts `/v1/logs` and `/v1/metrics` (protobuf, decoded with `go.opentelemetry.io/proto/otlp`) and prints attributes as JSON. Run Claude Code with these in user-scope settings `env`: `CLAUDE_CODE_ENABLE_TELEMETRY=1`, `OTEL_LOGS_EXPORTER=otlp`, `OTEL_METRICS_EXPORTER=otlp`, `OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf`, `OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318`, `OTEL_LOGS_EXPORT_INTERVAL=2000`.
   - AC: save 2–3 anonymized OTLP samples to `internal/provider/claude/testdata/otel/`.

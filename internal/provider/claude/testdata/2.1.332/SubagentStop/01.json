@@ -1,0 +1,30 @@
+{
+  "received_at": "2026-11-28T07:14:04.490524084Z",
+  "claude_version": "2.1.332",
+  "payload": {
+    "agent_id": "aa84e4784cb66ba7d",
+    "agent_transcript_path": "/home/user/.claude/projects/-home-user-projects/56630622-6b22-4cd3-8d1b-3c45b0ba2074/subagents/agent-aa84e4784cb66ba7d.jsonl",
+    "agent_type": "Explore",
+    "background_tasks": [
+      {
+        "agent_type": "Explore",
+        "description": "lorem ipsum dolor sit amet ",
+        "id": "lorem ipsum dolor",
+        "status": "running",
+        "type": "subagent"
+      }
+    ],
+    "cwd": "/home/user/projects/session-test",
+    "effort": {
+      "level": "medium"
+    },
+    "hook_event_name": "SubagentStop",
+    "permission_mode": "auto",
+    "prompt_id": "0206f85a-68e9-4921-af39-29cb19c45ff1",
+    "scratchpad_dir": "/tmp/claude-1000/-home-user-projects/56630622-6b22-4cd3-8d1b-3c45b0ba2074/scratchpad",
+    "session_crons": [],
+    "session_id": "56630622-6b22-4cd3-8d1b-3c45b0ba2074",
+    "stop_hook_active": false,
+    "transcript_path": "/home/user/.claude/projects/-home-user-projects/56630622-6b22-4cd3-8d1b-3c45b0ba2074.jsonl"
+  }
+}

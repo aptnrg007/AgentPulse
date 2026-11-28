@@ -1,0 +1,23 @@
+{
+  "received_at": "2026-11-28T07:13:58.980152153Z",
+  "claude_version": "2.1.332",
+  "payload": {
+    "cwd": "/home/user/projects/session-test",
+    "effort": {
+      "level": "medium"
+    },
+    "hook_event_name": "PreToolUse",
+    "permission_mode": "auto",
+    "prompt_id": "0206f85a-68e9-4921-af39-29cb19c45ff1",
+    "scratchpad_dir": "/tmp/claude-1000/-home-user-projects/56630622-6b22-4cd3-8d1b-3c45b0ba2074/scratchpad",
+    "session_id": "56630622-6b22-4cd3-8d1b-3c45b0ba2074",
+    "tool_input": {
+      "description": "lorem ipsum dolor sit amet ",
+      "prompt": "lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor lorem ipsum dolor sit ",
+      "subagent_type": "Explore"
+    },
+    "tool_name": "Agent",
+    "tool_use_id": "toolu_01LEmAoniqW1Wj6tLjnZ4YYA",
+    "transcript_path": "/home/user/.claude/projects/-home-user-projects/56630622-6b22-4cd3-8d1b-3c45b0ba2074.jsonl"
+  }
+}

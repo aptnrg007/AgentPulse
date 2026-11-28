@@ -1,0 +1,14 @@
+{
+  "received_at": "2026-11-28T07:13:40.722606998Z",
+  "claude_version": "2.1.332",
+  "payload": {
+    "cwd": "/home/user/projects",
+    "hook_event_name": "UserPromptSubmit",
+    "permission_mode": "auto",
+    "prompt": "lorem ipsum dolor sit amet consectetur \n\n\npiscing elit sed do eiusmo\n tempor lorem ipsum dolor sit amet consectetur adipiscing el\nt sed do eiusmo\n tempor lorem ipsum dolo\n sit amet consectetur adipi\ncing elit sed do eiusmod\ntempor lorem ipsum dolor si\n\namet consectetur adipiscing elit sed \nAKIAIOSFODNN7EXAMPLE\nghp_FAKE00000000000000000000000000000000\n-----BEGIN RSA PRIVATE KEY-----\n",
+    "prompt_id": "0206f85a-68e9-4921-af39-29cb19c45ff1",
+    "scratchpad_dir": "/tmp/claude-1000/-home-user-projects/56630622-6b22-4cd3-8d1b-3c45b0ba2074/scratchpad",
+    "session_id": "56630622-6b22-4cd3-8d1b-3c45b0ba2074",
+    "transcript_path": "/home/user/.claude/projects/-home-user-projects/56630622-6b22-4cd3-8d1b-3c45b0ba2074.jsonl"
+  }
+}

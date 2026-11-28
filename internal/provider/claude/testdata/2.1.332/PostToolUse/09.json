@@ -1,0 +1,32 @@
+{
+  "received_at": "2026-11-28T07:14:01.151345757Z",
+  "claude_version": "2.1.332",
+  "payload": {
+    "agent_id": "aa84e4784cb66ba7d",
+    "agent_type": "Explore",
+    "cwd": "/home/user/projects/session-test",
+    "duration_ms": 38,
+    "effort": {
+      "level": "medium"
+    },
+    "hook_event_name": "PostToolUse",
+    "permission_mode": "auto",
+    "prompt_id": "0206f85a-68e9-4921-af39-29cb19c45ff1",
+    "scratchpad_dir": "/tmp/claude-1000/-home-user-projects/56630622-6b22-4cd3-8d1b-3c45b0ba2074/scratchpad",
+    "session_id": "56630622-6b22-4cd3-8d1b-3c45b0ba2074",
+    "tool_input": {
+      "command": "cat /home/user/projects/session-test/cart.py /home/user/projects/session-test/test_cart.py",
+      "description": "lorem ipsum dolor sit amet con"
+    },
+    "tool_name": "Bash",
+    "tool_response": {
+      "interrupted": false,
+      "isImage": false,
+      "noOutputExpected": false,
+      "stderr": "",
+      "stdout": "lorem ipsum dolor si\n amet consectetur adipiscing elit sed do eiusmod tempor lorem i\nsum dolor sit amet consectetur adipiscing elit sed \n\n\neiusmod tempor lorem ipsum dolor sit\namet consectetur adipiscing elit sed do eiusmod tem\nor lorem ipsum dolor sit amet consectet\n\n\nadipiscing elit sed do eiusm\nd tempor lorem ipsum dolor sit amet consectetur adipiscing el\nt sed do eiusmo\n\ntempor lorem ipsum dolor sit ame\n\n\nonsectetur adipiscing elit sed do \niusmod tempor lorem ipsum do\nor sit amet consectetur adipiscing elit sed do eiusmod te\n\nor lorem ipsum dolor sit amet consectetur ad\npiscing elit sed do eiusmod tempor lorem ipsum dolor sit ame\n\n\nonsectetur adipiscing elit\nsed do eiusmod temp"
+    },
+    "tool_use_id": "toolu_01M6mZ56kWhGAaQompW7ewef",
+    "transcript_path": "/home/user/.claude/projects/-home-user-projects/56630622-6b22-4cd3-8d1b-3c45b0ba2074.jsonl"
+  }
+}

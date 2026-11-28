@@ -1,0 +1,31 @@
+{
+  "received_at": "2026-11-28T07:13:50.702523974Z",
+  "claude_version": "2.1.332",
+  "payload": {
+    "cwd": "/home/user/projects",
+    "duration_ms": 18,
+    "effort": {
+      "level": "medium"
+    },
+    "hook_event_name": "PostToolUse",
+    "permission_mode": "auto",
+    "prompt_id": "0206f85a-68e9-4921-af39-29cb19c45ff1",
+    "scratchpad_dir": "/tmp/claude-1000/-home-user-projects/56630622-6b22-4cd3-8d1b-3c45b0ba2074/scratchpad",
+    "session_id": "56630622-6b22-4cd3-8d1b-3c45b0ba2074",
+    "tool_input": {
+      "content": "lorem ipsum dolor si\n amet consectetur adipiscing elit sed do eiusmod tempor lorem i\nsum dolor sit amet consectetur adipiscing elit sed \n\n\neiusmod tempor lorem ipsum dolor sit\namet consectetur adipiscing elit sed do eiusmod tem\nor lorem ipsum dolor sit am\n\n\nconsectetur adipiscing elit \ned do eiusmod tempor lorem ipsum dolor sit amet consectetur a\n",
+      "file_path": "/home/user/projects/session-test/cart.py"
+    },
+    "tool_name": "Write",
+    "tool_response": {
+      "content": "lorem ipsum dolor si\n amet consectetur adipiscing elit sed do eiusmod tempor lorem i\nsum dolor sit amet consectetur adipiscing elit sed \n\n\neiusmod tempor lorem ipsum dolor sit\namet consectetur adipiscing elit sed do eiusmod tem\nor lorem ipsum dolor sit am\n\n\nconsectetur adipiscing elit \ned do eiusmod tempor lorem ipsum dolor sit amet consectetur a\n",
+      "filePath": "/home/user/projects/session-test/cart.py",
+      "originalFile": null,
+      "structuredPatch": [],
+      "type": "create",
+      "userModified": false
+    },
+    "tool_use_id": "toolu_01895MPsm5JCudKdqJjotkgU",
+    "transcript_path": "/home/user/.claude/projects/-home-user-projects/56630622-6b22-4cd3-8d1b-3c45b0ba2074.jsonl"
+  }
+}
