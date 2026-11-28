@@ -6,7 +6,7 @@ The first target is narrower: **M1 is done when `agentpulse install claude` foll
 
 Rules: one task at a time, tick it when its acceptance criteria pass, and **stop for review at the end of each milestone** (see CLAUDE.md).
 
-Status: M1 in progress. M0 recording gaps are still open (see docs/claude-integration.md).
+Status: M1 tasks done, awaiting milestone review. M0 recording gaps are still open (see docs/claude-integration.md).
 
 ---
 
@@ -170,7 +170,7 @@ Counters are incremented only when the event insert actually inserted a row (che
 - [x] **1.9 End-to-end.** `scripts/e2e.sh` creates a temp git repo with a small Go file, runs `agentpulse install claude --project`, runs `claude -p "Read main.go, add a comment, then run go vet"` with `--permission-mode acceptEdits` and the needed allowed tools, then asserts via `agentpulse events list --json` that session.started, prompt.submitted, at least one tool.started/tool.completed pair with the same tool_use_id, a file.write event and a turn.completed exist. Then uninstall and confirm the settings file is restored.
   - Also run the same prompt 5 times with hooks and 5 times without, and report the median wall-time difference.
   - AC: passes locally. Results go in docs/claude-integration.md.
-- [ ] **1.10 Docs.** README quick start (install, run Claude, `sessions list`), `docs/privacy.md` (what is captured by default, what's opt-in, what is never stored), and a short `docs/architecture.md`.
+- [x] **1.10 Docs.** README quick start (install, run Claude, `sessions list`), `docs/privacy.md` (what is captured by default, what's opt-in, what is never stored), and a short `docs/architecture.md`.
 
 **⏸ STOP — milestone review.** Demo: install, real session, `sessions show`.
 
