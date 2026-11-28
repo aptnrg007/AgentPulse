@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -668,6 +669,12 @@ func TestHelperFullDisk(t *testing.T) {
 }
 
 func TestFullDiskWhileSpooling(t *testing.T) {
+	if runtime.GOOS == "darwin" {
+		// Seen in CI: the file size limit does not stop this append there, so
+		// it cannot stand in for a full disk. TestSpoolSurvivesATornLine
+		// covers recovery.
+		t.Skip("cannot simulate a partial write with RLIMIT_FSIZE on macOS")
+	}
 	home := t.TempDir()
 	cmd := exec.Command(os.Args[0], "-test.run=^TestHelperFullDisk$", "-test.v")
 	cmd.Env = append(os.Environ(), "STORE_FULL_HOME="+home)

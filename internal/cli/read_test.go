@@ -84,10 +84,10 @@ func reading(t *testing.T) (home string) {
 	t.Helper()
 	sandbox(t)
 	home = os.Getenv("AGENTPULSE_HOME")
-	oldNow, oldZone := now, time.Local
-	t.Cleanup(func() { now, time.Local = oldNow, oldZone })
+	oldNow, oldZone := now, zone
+	t.Cleanup(func() { now, zone = oldNow, oldZone })
 	now = func() time.Time { return seedStart.Add(3 * time.Hour) }
-	time.Local = time.UTC
+	zone = time.UTC
 	seed(t)
 	return home
 }
@@ -221,7 +221,14 @@ func TestDoctorHealthy(t *testing.T) {
 	if err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
-	golden.Assert(t, filepath.Join(testdata, "doctor_healthy.golden"), []byte(strings.ReplaceAll(out, filepath.Dir(home), "$DIR")))
+	// The temp dir may be reached through a symlink, as /var is on macOS, and
+	// doctor shows the binary's resolved path.
+	resolved, err := filepath.EvalSymlinks(filepath.Dir(home))
+	if err != nil {
+		t.Fatal(err)
+	}
+	out = strings.NewReplacer(resolved, "$DIR", filepath.Dir(home), "$DIR").Replace(out)
+	golden.Assert(t, filepath.Join(testdata, "doctor_healthy.golden"), []byte(out))
 }
 
 func TestDoctorFindings(t *testing.T) {

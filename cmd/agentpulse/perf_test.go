@@ -4,6 +4,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -12,6 +13,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/aptnrg007/AgentPulse/internal/store"
 )
 
 // limit reads a time limit in milliseconds from the environment.
@@ -40,6 +43,14 @@ func TestHookLatency(t *testing.T) {
 		t.Fatalf("build: %v\n%s", err, out)
 	}
 	home := t.TempDir()
+	// As `install` leaves it: creating the database is not what is measured.
+	db, err := store.Open(context.Background(), filepath.Join(home, store.DBFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
 	// A realistic response, with words the detectors have to look at.
 	response := strings.Repeat("func main() { fmt.Println(token, password) }\\n", 400)
 

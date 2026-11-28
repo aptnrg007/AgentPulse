@@ -16,8 +16,12 @@ import (
 	"github.com/aptnrg007/AgentPulse/internal/store"
 )
 
-// now is replaced in tests.
-var now = time.Now
+// now and zone are replaced in tests. time.Local is left alone: other
+// goroutines read it.
+var (
+	now  = time.Now
+	zone = time.Local
+)
 
 // app is what a command that reads data needs.
 type app struct {
@@ -114,7 +118,7 @@ func timestamp(t time.Time) string {
 	if t.IsZero() {
 		return "-"
 	}
-	return t.Local().Format("2006-01-02 15:04:05")
+	return t.In(zone).Format("2006-01-02 15:04:05")
 }
 
 // table writes tab-separated rows as aligned columns without trailing spaces.

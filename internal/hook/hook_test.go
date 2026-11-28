@@ -68,6 +68,18 @@ func logged(t *testing.T, home string) string {
 	return string(data)
 }
 
+func replay(t *testing.T, home string) {
+	t.Helper()
+	db, err := store.Open(context.Background(), filepath.Join(home, store.DBFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := db.ReplaySpool(context.Background(), home, 0); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func run(payload string) { Run(context.Background(), strings.NewReader(payload)) }
 
 const stop = `{"session_id":"s1","hook_event_name":"Stop","prompt_id":"p1","cwd":"/w"}`
@@ -166,6 +178,11 @@ func TestRunRecoversFromPanics(t *testing.T) {
 func TestRunBrokenConfigStillRecordsAndCapturesNothing(t *testing.T) {
 	home := newHome(t, "[capture]\nprompts = true\nnonsense = 1\n")
 	run(`{"session_id":"s1","hook_event_name":"UserPromptSubmit","prompt_id":"p","prompt":"TOPSECRET"}`)
+	// The default deadline applies here, and a slow machine may spool instead.
+	if s := spooled(t, home); strings.Contains(s, "TOPSECRET") {
+		t.Errorf("content spooled: %s", s)
+	}
+	replay(t, home)
 	got := events(t, home)
 	if len(got) != 1 || got[0].Content != nil {
 		t.Errorf("events = %+v", got)

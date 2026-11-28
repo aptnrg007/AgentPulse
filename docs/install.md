@@ -53,8 +53,9 @@ Replace the binary at the same path. The database is upgraded the next time it i
 opened, and **cannot be downgraded**: an older version will refuse it. To keep the
 option of going back, copy `~/.agentpulse/` first.
 
-If the database is large, run `agentpulse status` once after upgrading. A hook has
-too little time for a long upgrade and would keep spooling.
+After upgrading, run `agentpulse install claude` again, or `agentpulse status`:
+either upgrades the database. A hook has too little time for a long upgrade and
+would keep spooling.
 
 ## Uninstall
 

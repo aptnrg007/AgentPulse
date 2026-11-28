@@ -188,7 +188,7 @@ func timeline(events []event.Envelope) [][]string {
 			took = duration(time.Duration(*r.DurationMS) * time.Millisecond)
 		}
 		rows = append(rows, []string{
-			e.Time.Local().Format("15:04:05"), printable(kind, 0), printable(tool, 30),
+			e.Time.In(zone).Format("15:04:05"), printable(kind, 0), printable(tool, 30),
 			printable(detail, 80), printable(r.Status, 40), took,
 		})
 	}
