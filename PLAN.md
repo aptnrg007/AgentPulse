@@ -6,7 +6,7 @@ The first target is narrower: **M1 is done when `agentpulse install claude` foll
 
 Rules: one task at a time, tick it when its acceptance criteria pass, and **stop for review at the end of each milestone** (see CLAUDE.md).
 
-Status: M3 tasks 3.1–3.4 done and its criterion checked in a live session, awaiting milestone review. M2 2.7 deferred. M0 recording gaps are still open (see docs/claude-integration.md).
+Status: M4 in progress. M3 done. M2 2.7 deferred. M0 recording gaps are still open (see docs/claude-integration.md).
 
 ---
 
@@ -201,9 +201,11 @@ Counters are incremented only when the event insert actually inserted a row (che
 
 ## M4 — Investigation
 
-- [ ] Record `git rev-parse HEAD` at session start and end (start: in SessionStart within the deadline; end: on the first Stop after it, not in SessionEnd). Diff on demand in the UI via `git diff`.
-- [ ] FTS5 index over `target` and finding evidence; timeline filters (kind, tool, severity, project, date, session).
-- [ ] Finding to event to surrounding context navigation; session export as JSONL of envelopes.
+- [x] **4.1 Session diff.** Record the repository root and `git rev-parse HEAD` in SessionStart (within the deadline) and on every Stop, so the end is the last turn's; never in tool hooks or SessionEnd. On demand, the UI shows the committed changes from start to end and, labelled as current state, the uncommitted changes and untracked file names. Diffs are redacted, omit sensitive files and are never stored.
+- [ ] **4.2 Search.** FTS5 index over `target` and finding evidence; timeline filters (kind, tool, severity, project, date, session).
+- [ ] **4.3 Investigation.** Finding to event to surrounding context navigation, with each finding's outcome (ran, failed, rejected, no result); session export as JSONL of envelopes.
+
+**⏸ STOP — milestone review.**
 
 ## M5 — Hardening and v0.1.0
 

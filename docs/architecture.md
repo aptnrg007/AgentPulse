@@ -49,6 +49,7 @@ nothing. That makes replaying the spool safe.
 | `internal/store` | SQLite, migrations, queries, spool |
 | `internal/hook` | the hot path |
 | `internal/security` | rules, shell parsing and findings |
+| `internal/gitrepo` | reading commits and diffs without running repository programs |
 | `internal/server` | `serve`: telemetry receiver, JSON API, event stream, embedded dashboard |
 | `internal/usage` | rollups, price table and estimates |
 | `web/` | the dashboard (React, built into `internal/server/dist`) |

@@ -60,6 +60,12 @@ func (e *Engine) sensitive(file, cwd, home string, applies func(*Rule) bool) []*
 	return out
 }
 
+// Sensitive reports whether a file, relative to dir if not absolute, matches a
+// sensitive file rule.
+func (e *Engine) Sensitive(file, dir, userDir string) bool {
+	return len(e.sensitive(file, dir, userDir, func(*Rule) bool { return true })) > 0
+}
+
 // mentions are commands whose arguments are text rather than files.
 var mentions = []string{"echo", "printf"}
 

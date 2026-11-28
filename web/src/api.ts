@@ -9,7 +9,7 @@ export type Loaded<T> =
   | { state: "error"; message: string }
   | { state: "ready"; data: T };
 
-async function get<T>(path: string, signal: AbortSignal): Promise<T> {
+export async function get<T>(path: string, signal: AbortSignal): Promise<T> {
   const response = await fetch(path, { signal });
   if (response.status === 401) {
     throw new Error("Not signed in. Open the URL that `agentpulse serve` printed.");

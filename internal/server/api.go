@@ -130,6 +130,7 @@ func (a *API) register(mux *http.ServeMux) {
 	handle("/api/sessions", a.sessions)
 	handle("/api/sessions/{id}", a.session)
 	handle("/api/sessions/{id}/events", a.events)
+	handle("/api/sessions/{id}/diff", a.diff)
 	handle("/api/usage", a.usage)
 	handle("/api/findings", a.findings)
 	mux.HandleFunc("GET /api/events/stream", a.stream)

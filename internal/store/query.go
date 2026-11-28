@@ -36,9 +36,12 @@ type Session struct {
 	Model          string
 	Cwd            string
 	TranscriptPath string
-	PromptCount    int
-	ToolCount      int
-	ErrorCount     int
+	// The repository the session started in, and its commit then and after the
+	// last turn.
+	GitRoot, GitHeadStart, GitHeadEnd string
+	PromptCount                       int
+	ToolCount                         int
+	ErrorCount                        int
 }
 
 // SessionFilter selects sessions. Zero fields do not filter.
@@ -77,7 +80,8 @@ const sessionQuery = `
 			coalesce(s.model, (SELECT a.model FROM api_requests a
 				WHERE a.session_id = s.id AND a.query_source IN ('repl_main_thread', 'sdk')
 				ORDER BY a.ts DESC LIMIT 1)) AS model,
-			s.cwd, s.transcript_path, s.prompt_count, s.tool_count, s.error_count
+			s.cwd, s.transcript_path, s.git_root, s.git_head_start, s.git_head_end,
+			s.prompt_count, s.tool_count, s.error_count
 		FROM sessions s LEFT JOIN projects p ON p.id = s.project_id)`
 
 // ListSessions returns matching sessions, most recently active first.
@@ -144,16 +148,17 @@ func (s *Store) sessions(ctx context.Context, query string, args ...any) ([]Sess
 	var out []Session
 	for rows.Next() {
 		var v Session
-		var projectID, name, root, reason, model, cwd, transcript sql.NullString
+		var projectID, name, root, reason, model, cwd, transcript, gitRoot, gitStart, gitEnd sql.NullString
 		var started, ended sql.NullInt64
 		var last int64
 		if err := rows.Scan(&v.ID, &v.Provider, &projectID, &name, &root, &started, &ended, &last,
-			&reason, &v.Status, &model, &cwd, &transcript,
+			&reason, &v.Status, &model, &cwd, &transcript, &gitRoot, &gitStart, &gitEnd,
 			&v.PromptCount, &v.ToolCount, &v.ErrorCount); err != nil {
 			return nil, fmt.Errorf("scan session: %w", err)
 		}
 		v.ProjectID, v.ProjectName, v.ProjectRoot = projectID.String, name.String, root.String
 		v.EndReason, v.Model, v.Cwd, v.TranscriptPath = reason.String, model.String, cwd.String, transcript.String
+		v.GitRoot, v.GitHeadStart, v.GitHeadEnd = gitRoot.String, gitStart.String, gitEnd.String
 		v.StartedAt, v.EndedAt = millis(started), millis(ended)
 		v.LastEventAt = time.UnixMilli(last).UTC()
 		out = append(out, v)

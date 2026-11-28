@@ -72,3 +72,11 @@ details summary { cursor: pointer; color: var(--text-secondary); margin: 8px 0; 
 .severity.medium::before { color: var(--warn); }
 .severity.low::before, .severity.info::before { content: "● "; color: var(--text-secondary); }
 td.wrap { white-space: normal; overflow-wrap: anywhere; min-width: 260px; }
+.diff { max-height: 520px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; padding: 8px 0; }
+.diff div { padding: 0 10px; white-space: pre; font-family: ui-monospace, monospace; font-size: 12.5px; }
+.diff .add { background: rgba(10, 172, 35, 0.14); }
+.diff .del { background: rgba(220, 60, 61, 0.14); }
+.diff .file { font-weight: 600; margin-top: 8px; }
+.diff .hunk { color: var(--text-secondary); }
+button.action { font: inherit; color: inherit; background: var(--surface-1); border: 1px solid var(--line); border-radius: 6px; padding: 5px 12px; cursor: pointer; }
+h3 { font-size: 13px; margin: 16px 0 6px; }

@@ -36,6 +36,22 @@ func hook(t *testing.T, db *store.Store, session string, at time.Time, fields st
 	}
 }
 
+// hookWith stores an event with extra provider data.
+func hookWith(t *testing.T, db *store.Store, session string, offset int, fields string, data map[string]any) {
+	t.Helper()
+	e, err := claude.Normalize([]byte(`{"session_id":"`+session+`",`+fields+`}`), seedTime.Add(time.Duration(offset)*time.Second))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for k, v := range data {
+		e.ProviderData[k] = v
+	}
+	privacy.Apply(&e, privacy.Policy{})
+	if err := db.Ingest(context.Background(), e); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // apiServer serves a database with two sessions, one of them with usage.
 func apiServer(t *testing.T) (db *store.Store, get func(path string, into any) int, base string) {
 	t.Helper()
@@ -283,11 +299,12 @@ func TestTypeScriptNamesEveryKey(t *testing.T) {
 		}
 	}
 	for _, v := range []any{overviewResponse{}, sessionsResponse{}, sessionResponse{}, eventsResponse{},
-		usageResponse{}, findingsResponse{}, errorResponse{}} {
+		usageResponse{}, findingsResponse{}, diffResponse{}, errorResponse{}} {
 		walk(reflect.TypeOf(v))
 	}
 	// store.Session writes itself, so its keys are checked from its output.
 	data, err := json.Marshal(store.Session{StartedAt: seedTime, EndedAt: seedTime, ProjectName: "p", ProjectRoot: "/p",
+		GitRoot: "/p", GitHeadStart: "a", GitHeadEnd: "b",
 		EndReason: "r", Model: "m", Cwd: "/", TranscriptPath: "/t"})
 	if err != nil {
 		t.Fatal(err)

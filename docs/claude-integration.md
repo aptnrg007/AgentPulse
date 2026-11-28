@@ -279,3 +279,11 @@ strings to a fixture file.
 - `security scan` afterwards added nothing.
 - Claude's own reply repeated both secrets. AgentPulse does not store replies,
   but Claude Code's transcript holds them.
+
+## M4 measurements
+
+Recording the commit runs `git rev-parse` in SessionStart and Stop hooks only,
+bounded by 60 ms. Over 300 runs each in this repository (small, on ext4): Stop
+p50 12.5 ms, p99 15.4 ms; PostToolUse p50 10.1 ms, p99 12.1 ms. A large repository
+or one on a slow filesystem has not been measured; if git exceeds the bound, the
+event is recorded without a commit.

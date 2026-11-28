@@ -20,6 +20,9 @@ type sessionJSON struct {
 	Model          string     `json:"model,omitempty"`
 	Cwd            string     `json:"cwd,omitempty"`
 	TranscriptPath string     `json:"transcript_path,omitempty"`
+	GitRoot        string     `json:"git_root,omitempty"`
+	GitHeadStart   string     `json:"git_head_start,omitempty"`
+	GitHeadEnd     string     `json:"git_head_end,omitempty"`
 	Prompts        int        `json:"prompts"`
 	Tools          int        `json:"tools"`
 	Errors         int        `json:"errors"`
@@ -37,6 +40,7 @@ func (s Session) MarshalJSON() ([]byte, error) {
 		ID: s.ID, Provider: s.Provider, Project: s.ProjectName, ProjectRoot: s.ProjectRoot,
 		StartedAt: at(s.StartedAt), EndedAt: at(s.EndedAt), LastEventAt: s.LastEventAt,
 		EndReason: s.EndReason, Status: s.Status, Model: s.Model, Cwd: s.Cwd,
-		TranscriptPath: s.TranscriptPath, Prompts: s.PromptCount, Tools: s.ToolCount, Errors: s.ErrorCount,
+		TranscriptPath: s.TranscriptPath,
+		GitRoot:        s.GitRoot, GitHeadStart: s.GitHeadStart, GitHeadEnd: s.GitHeadEnd, Prompts: s.PromptCount, Tools: s.ToolCount, Errors: s.ErrorCount,
 	})
 }

@@ -19,12 +19,22 @@ For each hook event:
 - outcome: success or failure, duration, and `exit code N`, `interrupted` or an
   error class
 - the working directory, project root and path of Claude Code's transcript
+- the git repository root and commit ID when a session starts and after each turn
 - model, permission mode, Claude Code version, why a session started or ended,
   and notification type
 - how many times each secret detector matched
 
 The target is part of a tool's input. If your commands, paths or search patterns
 are sensitive, treat the database as sensitive.
+
+## Session diffs
+
+The dashboard's "Show diff" runs `git` in the session's repository when you ask.
+The result is redacted, leaves out files that match the sensitive file rules, and
+is not stored. Redaction is pattern matching with the limits above, so a diff can
+show a secret it does not recognize. External diff, textconv, hook and
+filesystem monitor programs named by the repository are not run, and the working
+tree is not compared if the repository configures filter programs.
 
 ## Security findings
 

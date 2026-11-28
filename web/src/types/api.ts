@@ -14,6 +14,9 @@ export interface Session {
   model?: string;
   cwd?: string;
   transcript_path?: string;
+  git_root?: string;
+  git_head_start?: string;
+  git_head_end?: string;
   prompts: number;
   tools: number;
   errors: number;
@@ -159,6 +162,23 @@ export interface Findings {
   findings: Finding[];
   more: boolean;
   remediations: Record<string, string>;
+}
+
+export interface DiffPart {
+  text: string;
+  truncated: boolean;
+}
+
+export interface Diff {
+  reason?: string;
+  root?: string;
+  start?: string;
+  end?: string;
+  committed?: DiffPart;
+  working?: DiffPart;
+  working_reason?: string;
+  untracked: string[];
+  omitted: string[];
 }
 
 export interface ApiError {

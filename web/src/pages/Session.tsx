@@ -1,6 +1,7 @@
 import { Fragment, useState } from "react";
 import { useApi } from "../api";
 import { UsageTable } from "../charts";
+import { Changes } from "../diff";
 import { Async, Card, Empty, Status, Tile } from "../components";
 import { clock, count, duration, sessionDuration, shortId, usd, when } from "../format";
 import type { Row, SessionDetail, SessionEvents } from "../types/api";
@@ -37,6 +38,9 @@ export function Session({ id }: { id: string }) {
           </>
         )}
       </Async>
+      <Card title="Changes">
+        <Changes key={id} id={id} />
+      </Card>
       <Card title="Timeline">
         <Async value={events}>
           {({ rows }) => (
