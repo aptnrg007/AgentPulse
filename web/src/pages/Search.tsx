@@ -1,7 +1,7 @@
 import { useDeferredValue, useState } from "react";
 import { useApi } from "../api";
 import { Async, Card, Empty, Severities } from "../components";
-import { shortId, when } from "../format";
+import { relative, shortId, when } from "../format";
 import type { Search as Data, Severity } from "../types/api";
 
 const severities: Severity[] = ["critical", "high", "medium", "low", "info"];
@@ -69,7 +69,9 @@ export function Search() {
                           <a href={`#/sessions/${encodeURIComponent(e.session_id)}/${e.id}`}>{e.kind}</a>
                         </td>
                         <td>{e.tool?.name}</td>
-                        <td className="detail" title={e.tool?.target ?? undefined}>{e.tool?.target}</td>
+                        <td className="detail" title={e.tool?.target ?? undefined}>
+                          {relative(e.tool?.target ?? "", e.project?.root)}
+                        </td>
                         <td><Severities of={found} /></td>
                       </tr>
                     ))}

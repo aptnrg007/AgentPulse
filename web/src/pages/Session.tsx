@@ -3,7 +3,7 @@ import { useApi } from "../api";
 import { UsageTable } from "../charts";
 import { Changes } from "../diff";
 import { Async, Card, Empty, Severities, Status, Tile } from "../components";
-import { clock, count, duration, sessionDuration, shortId, usd, when } from "../format";
+import { clock, count, duration, relative, sessionDuration, shortId, usd, when } from "../format";
 import type { Row, SessionDetail, SessionEvents } from "../types/api";
 
 export function Session({ id, focus }: { id: string; focus: string }) {
@@ -57,10 +57,6 @@ export function Session({ id, focus }: { id: string; focus: string }) {
 }
 
 const failed = (r: Row) => r.status?.startsWith("error") === true || r.status === "rejected";
-
-/** A path inside the project, without the project's own path. */
-const relative = (text: string, root: string | undefined) =>
-  root && text.startsWith(`${root}/`) ? text.slice(root.length + 1) : text;
 
 function Timeline({ rows, root, findings, focus }: {
   rows: Row[];

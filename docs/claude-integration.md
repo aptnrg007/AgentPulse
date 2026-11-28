@@ -290,3 +290,12 @@ event is recorded without a commit.
 
 With the search index (migration 0005): p99 12.8 ms over 1000 runs, and 21.0 ms
 with a 256 KB response, much the same as before it.
+
+## M4 live check
+
+One headless Haiku session (Claude Code 2.1.332) in a temporary repository. The
+start and end commits were recorded; the dashboard API showed the committed
+change and the uncommitted one separately, and listed the untracked file by name.
+Claude combined `git add`, `git commit` and `git push --force origin main` into
+one command, and the force push inside it was found, with outcome `ran`. The
+planted token appeared in no file under the data directory.

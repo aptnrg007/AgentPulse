@@ -40,6 +40,10 @@ export const shortId = (id: string) => id.slice(id.indexOf(":") + 1).slice(0, 8)
 export const allTokens = (t: Totals) =>
   t.input_tokens + t.output_tokens + t.cache_read_tokens + t.cache_write_tokens;
 
+/** A path inside the project, without the project's own path. */
+export const relative = (text: string, root: string | undefined) =>
+  root && text.startsWith(`${root}/`) ? text.slice(root.length + 1) : text;
+
 /** A local calendar date as the server writes it. */
 export function localDate(d: Date): string {
   const two = (n: number) => String(n).padStart(2, "0");
