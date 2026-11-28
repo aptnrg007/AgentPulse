@@ -213,3 +213,21 @@ Also observed in headless mode:
 - `session.ended` had `reason: other`.
 - No model was recorded for the session. Whether SessionStart omits it in headless
   mode has not been checked.
+
+## M2 telemetry check
+
+One headless run (`claude -p --model haiku --settings <file>`), Claude Code
+2.1.332, with the `env` block written by `install --usage`, against
+`agentpulse serve`:
+
+- The logs-specific variables work; the generic endpoint variable is not needed.
+- `--settings` loads both hooks and `env`.
+- 5 `api_request` events were stored. Their totals equalled Claude Code's own
+  report for the run (`--output-format json`) exactly: 10 input, 1,008 output,
+  101,262 cache read and 14,263 cache write tokens, and $0.00437022.
+- `query_source` was `sdk` in headless mode.
+- This compares with the headless report, not with `/cost` in an interactive
+  session.
+
+Documented, not tested: Claude Code ignores the telemetry exporter variables in a
+repository's `.claude/settings.json` and `settings.local.json`.

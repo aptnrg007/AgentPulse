@@ -13,6 +13,8 @@ type APIRequest struct {
 	Model     string
 	// QuerySource says what asked: the main thread, a subagent or a background task.
 	QuerySource string
+	// Speed is "normal" or "fast", which is priced differently.
+	Speed string
 
 	InputTokens, OutputTokens, CacheReadTokens int64
 	// CacheWriteTokens is the total; the split by lifetime sets the price.

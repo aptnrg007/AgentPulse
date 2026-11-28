@@ -1,0 +1,60 @@
+package store
+
+import (
+	"context"
+	"reflect"
+	"testing"
+	"time"
+
+	"github.com/aptnrg007/AgentPulse/internal/event"
+	"github.com/aptnrg007/AgentPulse/internal/usage"
+)
+
+func TestAPIRequestsAndCoverage(t *testing.T) {
+	ctx := context.Background()
+	s := openStore(t, t.TempDir())
+	ingest(t, s,
+		ev("with", event.SessionStarted, 0, data("cwd", "/w/app")),
+		ev("without", event.SessionStarted, 100),
+	)
+	cost := 0.25
+	full := usage.APIRequest{
+		RequestID: "r1", SessionID: "claude_code:with", Time: base.Add(time.Second), PromptID: "p", AgentID: "a",
+		Model: "m", QuerySource: "repl_main_thread", Speed: "normal", InputTokens: 1, OutputTokens: 2,
+		CacheReadTokens: 3, CacheWriteTokens: 9, CacheWrite5mTokens: 4, CacheWrite1hTokens: 5,
+		ReportedCostUSD: &cost, DurationMS: 6,
+	}
+	bare := usage.APIRequest{RequestID: "r2", SessionID: "claude_code:telemetry-only", Time: base.Add(2 * time.Second), Model: "m"}
+	for range 2 { // exports are retried
+		if err := s.IngestAPIRequests(ctx, []usage.APIRequest{full, bare}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	rows, err := s.ListAPIRequests(ctx, time.Time{}, "")
+	if err != nil || len(rows) != 2 {
+		t.Fatalf("%v %v", rows, err)
+	}
+	if !reflect.DeepEqual(rows[0].APIRequest, full) || rows[0].Project != "app" || rows[0].ProjectID == "" {
+		t.Errorf("row = %+v", rows[0])
+	}
+	if !reflect.DeepEqual(rows[1].APIRequest, bare) || rows[1].Project != "" {
+		t.Errorf("row = %+v", rows[1])
+	}
+	if one, err := s.ListAPIRequests(ctx, time.Time{}, "claude_code:with"); err != nil || len(one) != 1 {
+		t.Errorf("by session: %v %v", one, err)
+	}
+	if later, err := s.ListAPIRequests(ctx, base.Add(2*time.Second), ""); err != nil || len(later) != 1 {
+		t.Errorf("since: %v %v", later, err)
+	}
+
+	for since, want := range map[time.Time]usage.Coverage{
+		{}:                           {SessionsWithUsage: 2, SessionsWithoutUsage: 1},
+		base.Add(50 * time.Second):   {SessionsWithoutUsage: 1},
+		base.Add(1000 * time.Second): {},
+	} {
+		if got, err := s.Coverage(ctx, since); err != nil || got != want {
+			t.Errorf("since %v: %+v %v, want %+v", since, got, err, want)
+		}
+	}
+}

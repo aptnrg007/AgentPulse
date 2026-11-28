@@ -4,7 +4,7 @@ CREATE TABLE api_requests (
   request_id TEXT PRIMARY KEY,
   session_id TEXT NOT NULL,
   ts INTEGER NOT NULL,
-  prompt_id TEXT, agent_id TEXT, model TEXT NOT NULL, query_source TEXT,
+  prompt_id TEXT, agent_id TEXT, model TEXT NOT NULL, query_source TEXT, speed TEXT,
   input_tokens INTEGER NOT NULL, output_tokens INTEGER NOT NULL, cache_read_tokens INTEGER NOT NULL,
   cache_write_tokens INTEGER NOT NULL, cache_write_5m_tokens INTEGER NOT NULL, cache_write_1h_tokens INTEGER NOT NULL,
   reported_cost_usd REAL, duration_ms INTEGER,
