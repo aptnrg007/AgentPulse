@@ -6,7 +6,7 @@ The first target is narrower: **M1 is done when `agentpulse install claude` foll
 
 Rules: one task at a time, tick it when its acceptance criteria pass, and **stop for review at the end of each milestone** (see CLAUDE.md).
 
-Status: M3 in progress. M2 done (2.7 deferred). M0 recording gaps are still open (see docs/claude-integration.md).
+Status: M3 tasks 3.1–3.4 done and its criterion checked in a live session, awaiting milestone review. M2 2.7 deferred. M0 recording gaps are still open (see docs/claude-integration.md).
 
 ---
 

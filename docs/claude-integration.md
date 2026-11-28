@@ -263,3 +263,19 @@ telemetry reported one.
 
 With security rules in the hook, `scripts/bench-hook.sh` over 1000 runs: p50
 10.3 ms, p95 11.5 ms, **p99 13.0 ms** (11.6 ms before M3's rules).
+
+## M3 live check
+
+One headless Haiku session (Claude Code 2.1.332, default capture settings) in a
+temporary repository: it read a planted `.env`, ran
+`git push --force origin main` against a local bare remote, and wrote the same
+strings to a fixture file.
+
+- Findings: `cmd.git_force_push_main` (high), `file.env` (medium),
+  `secret.exposed` (high) and `secret.assignment` (medium) from the Read; the
+  command and both secrets again at **info** from the Write.
+- Neither planted secret appeared in any file under `AGENTPULSE_HOME`; the hook
+  log was empty.
+- `security scan` afterwards added nothing.
+- Claude's own reply repeated both secrets. AgentPulse does not store replies,
+  but Claude Code's transcript holds them.
