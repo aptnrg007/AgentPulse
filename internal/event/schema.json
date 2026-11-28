@@ -29,7 +29,7 @@
       }
     },
     "kind": {
-      "enum": ["session.started", "session.ended", "prompt.submitted", "tool.started", "tool.completed", "tool.failed", "permission.requested", "permission.denied", "agent.started", "agent.stopped", "turn.completed", "turn.failed", "context.compacted", "notification", "provider.unknown"]
+      "enum": ["session.started", "session.ended", "prompt.submitted", "tool.started", "tool.completed", "tool.failed", "permission.requested", "permission.denied", "permission.decided", "agent.started", "agent.stopped", "turn.completed", "turn.failed", "context.compacted", "notification", "provider.unknown"]
     },
     "correlation": {
       "type": "object",

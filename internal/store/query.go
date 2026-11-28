@@ -215,8 +215,8 @@ func (s *Store) ListEvents(ctx context.Context, f EventFilter) ([]event.Envelope
 
 // Stats summarizes the database.
 type Stats struct {
-	Events, Sessions int
-	LastEvent        time.Time // zero if there is none
+	Events, Sessions, APIRequests int
+	LastEvent                     time.Time // zero if there is none
 }
 
 // Stats counts what is stored.
@@ -224,8 +224,9 @@ func (s *Store) Stats(ctx context.Context) (Stats, error) {
 	var v Stats
 	var last sql.NullInt64
 	err := s.db.QueryRowContext(ctx, `SELECT
-		(SELECT count(*) FROM events), (SELECT count(*) FROM sessions), (SELECT max(ts) FROM events)`).
-		Scan(&v.Events, &v.Sessions, &last)
+		(SELECT count(*) FROM events), (SELECT count(*) FROM sessions), (SELECT count(*) FROM api_requests),
+		(SELECT max(ts) FROM events)`).
+		Scan(&v.Events, &v.Sessions, &v.APIRequests, &last)
 	if err != nil {
 		return v, fmt.Errorf("read stats: %w", err)
 	}

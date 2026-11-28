@@ -1,7 +1,8 @@
 # What AgentPulse stores
 
 Everything stays on your machine, in `~/.agentpulse/` (or `$AGENTPULSE_HOME`).
-AgentPulse makes no network connections.
+AgentPulse makes no outgoing network connections. `agentpulse serve` listens on
+127.0.0.1 only.
 
 ## Stored by default
 
@@ -24,6 +25,17 @@ For each hook event:
 
 The target is part of a tool's input. If your commands, paths or search patterns
 are sensitive, treat the database as sensitive.
+
+## Usage from telemetry
+
+While `agentpulse serve` runs and telemetry is enabled, it also stores, per model
+request: time, session, prompt, subagent and request IDs, model, what asked for
+it, token counts, Claude Code's cost estimate and duration. Per tool decision:
+the tool name, accept or reject, and where the decision came from.
+
+Claude Code's telemetry also carries your email address and account and
+organization IDs. They are read and discarded, never stored. The receiver takes
+no password: any program on your machine can send it data.
 
 ## Stored only if you turn it on
 

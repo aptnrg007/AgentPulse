@@ -42,6 +42,8 @@ Every event AgentPulse stores is one envelope. The Go types are in
 
 `session.started`, `session.ended`, `prompt.submitted`, `tool.started`,
 `tool.completed`, `tool.failed`, `permission.requested`, `permission.denied`,
+`permission.decided` (from telemetry: `provider_data.decision` and
+`decision_source`),
 `agent.started`, `agent.stopped`, `turn.completed`, `turn.failed`,
 `context.compacted`, `notification`, `provider.unknown`.
 

@@ -14,7 +14,7 @@ import (
 )
 
 func serveCmd() *cobra.Command {
-	var port int
+	var port, otlpPort int
 	cmd := &cobra.Command{
 		Use:   "serve",
 		Short: "Serve the dashboard on 127.0.0.1",
@@ -52,14 +52,25 @@ func serveCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			endpoints := []server.Endpoint{{Listener: listener, Handler: server.App(listener, token)}}
+			// Not fatal either: another collector may hold the port.
+			if telemetry, err := server.Listen(otlpPort); err != nil {
+				log.Warn("no telemetry receiver", "error", err.Error())
+				fmt.Fprintln(cmd.ErrOrStderr(), "warning: usage will not be recorded:", err)
+			} else {
+				endpoints = append(endpoints, server.Endpoint{Listener: telemetry,
+					Handler: server.Telemetry(telemetry, a.db, log)})
+				fmt.Fprintf(out, "Receiving telemetry on http://%s\n", telemetry.Addr())
+			}
 			if _, err := fmt.Fprintf(out, "AgentPulse is at %s\nPress Ctrl-C to stop.\n",
 				server.URL(listener, token)); err != nil {
 				return err
 			}
-			return server.Run(ctx, log, server.Endpoint{Listener: listener, Handler: server.App(listener, token)})
+			return server.Run(ctx, log, endpoints...)
 		},
 	}
 	cmd.Flags().IntVar(&port, "port", 7777, "dashboard port, 0 for any free one")
+	cmd.Flags().IntVar(&otlpPort, "otlp-port", 4318, "telemetry (OTLP/HTTP) port, 0 for any free one")
 	return cmd
 }
 

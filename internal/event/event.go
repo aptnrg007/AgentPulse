@@ -18,7 +18,7 @@ const Spec = "agentpulse.event/v0"
 // Kind says what happened.
 type Kind string
 
-// The v0 kinds. M2 adds usage.api_request and permission.decided.
+// The v0 kinds. Model requests are not events: see package usage.
 const (
 	SessionStarted      Kind = "session.started"
 	SessionEnded        Kind = "session.ended"
@@ -28,6 +28,7 @@ const (
 	ToolFailed          Kind = "tool.failed"
 	PermissionRequested Kind = "permission.requested"
 	PermissionDenied    Kind = "permission.denied"
+	PermissionDecided   Kind = "permission.decided"
 	AgentStarted        Kind = "agent.started"
 	AgentStopped        Kind = "agent.stopped"
 	TurnCompleted       Kind = "turn.completed"
@@ -40,14 +41,14 @@ const (
 // Kinds lists every kind.
 var Kinds = []Kind{
 	SessionStarted, SessionEnded, PromptSubmitted, ToolStarted, ToolCompleted,
-	ToolFailed, PermissionRequested, PermissionDenied, AgentStarted, AgentStopped,
+	ToolFailed, PermissionRequested, PermissionDenied, PermissionDecided, AgentStarted, AgentStopped,
 	TurnCompleted, TurnFailed, ContextCompacted, Notification, ProviderUnknown,
 }
 
 // aboutTool reports whether events of this kind must name a tool.
 func (k Kind) aboutTool() bool {
 	switch k {
-	case ToolStarted, ToolCompleted, ToolFailed, PermissionRequested, PermissionDenied:
+	case ToolStarted, ToolCompleted, ToolFailed, PermissionRequested, PermissionDenied, PermissionDecided:
 		return true
 	}
 	return false

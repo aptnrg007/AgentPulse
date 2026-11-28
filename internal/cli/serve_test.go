@@ -34,7 +34,7 @@ func TestServe(t *testing.T) {
 	cmd := New()
 	cmd.SetOut(w)
 	cmd.SetErr(io.Discard)
-	cmd.SetArgs([]string{"serve", "--port", "0"})
+	cmd.SetArgs([]string{"serve", "--port", "0", "--otlp-port", "0"})
 	done := make(chan error, 1)
 	go func() {
 		done <- cmd.ExecuteContext(ctx)

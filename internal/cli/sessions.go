@@ -200,6 +200,7 @@ func header(w io.Writer, s store.Session) error {
 // thread, so each one's events are gathered under its start and indented.
 func timeline(events []event.Envelope) [][]string {
 	finished := map[event.NullString]bool{} // tool calls with a result
+	rejected := map[event.NullString]bool{}
 	agents := map[event.NullString][]event.Envelope{}
 	started := map[event.NullString]time.Time{}
 	for _, e := range events {
@@ -208,8 +209,12 @@ func timeline(events []event.Envelope) [][]string {
 			finished[e.Correlation.ToolUseID] = true
 		case event.AgentStarted:
 			started[e.Correlation.AgentID] = e.Time
+		case event.PermissionDecided:
+			if e.ProviderData["decision"] == "reject" {
+				rejected[e.Correlation.ToolUseID] = true
+			}
 		}
-		if id := e.Correlation.AgentID; id != "" && !phantom(e) {
+		if id := e.Correlation.AgentID; id != "" && !phantom(e) && !routine(e) {
 			agents[id] = append(agents[id], e)
 		}
 	}
@@ -233,9 +238,17 @@ func timeline(events []event.Envelope) [][]string {
 		}
 		switch e.Kind {
 		case event.ToolStarted:
-			if !finished[e.Correlation.ToolUseID] {
+			switch {
+			case finished[e.Correlation.ToolUseID]:
+			case rejected[e.Correlation.ToolUseID]:
+				status = "rejected"
+			default:
 				status = "no result"
 			}
+		case event.PermissionDecided:
+			decision, _ := e.ProviderData["decision"].(string)
+			source, _ := e.ProviderData["decision_source"].(string)
+			status = strings.TrimSpace(decision + " " + source)
 		case event.PromptSubmitted:
 			if injected, _ := e.ProviderData["injected"].(bool); injected {
 				kind += " (injected)"
@@ -264,7 +277,7 @@ func timeline(events []event.Envelope) [][]string {
 
 	shown := map[event.NullString]bool{}
 	for _, e := range events {
-		if phantom(e) {
+		if phantom(e) || routine(e) {
 			continue
 		}
 		id := e.Correlation.AgentID
@@ -281,6 +294,12 @@ func timeline(events []event.Envelope) [][]string {
 		}
 	}
 	return rows
+}
+
+// routine reports an automatic accept, which every tool call has.
+func routine(e event.Envelope) bool {
+	return e.Kind == event.PermissionDecided && e.ProviderData["decision"] == "accept" &&
+		e.ProviderData["decision_source"] == "config"
 }
 
 // phantom reports a SubagentStop that belongs to no started subagent: Claude
