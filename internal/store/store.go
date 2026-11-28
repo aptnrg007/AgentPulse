@@ -47,6 +47,9 @@ func Open(ctx context.Context, path string) (*Store, error) {
 	case !errors.Is(err, fs.ErrExist):
 		return nil, fmt.Errorf("create database: %w", err)
 	}
+	if err := repairSidecars(path); err != nil {
+		return nil, err
+	}
 
 	// busy_timeout comes first so that it covers the rest. Transactions are
 	// immediate: a deferred one that later writes fails without waiting.
@@ -62,6 +65,33 @@ func Open(ctx context.Context, path string) (*Store, error) {
 		return nil, errors.Join(err, db.Close())
 	}
 	return s, nil
+}
+
+// repairSidecars makes the -wal and -shm files writable again when the
+// database is. SQLite gives them the database's mode, so opening a read-only
+// database leaves read-only files behind that would block writing forever.
+func repairSidecars(path string) error {
+	db, err := os.Stat(path)
+	if err != nil {
+		return fmt.Errorf("stat database: %w", err)
+	}
+	if db.Mode().Perm()&0o200 == 0 {
+		return nil
+	}
+	for _, suffix := range []string{"-wal", "-shm"} {
+		info, err := os.Stat(path + suffix)
+		if errors.Is(err, fs.ErrNotExist) || err == nil && info.Mode().Perm()&0o200 != 0 {
+			continue
+		}
+		if err == nil {
+			err = os.Chmod(path+suffix, db.Mode().Perm())
+		}
+		// Another process may have removed it meanwhile.
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("repair %s file: %w", suffix, err)
+		}
+	}
+	return nil
 }
 
 // Close closes the database.

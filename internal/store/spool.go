@@ -25,7 +25,7 @@ const (
 	// rejectedFile keeps spool lines that can never be stored.
 	rejectedFile = "rejected.log"
 	// spoolRotateBytes keeps a file small enough to replay in one hook run.
-	spoolRotateBytes = 64 << 10
+	spoolRotateBytes = 16 << 10
 )
 
 // AppendSpool writes an event to the spool under the data directory, for later
@@ -48,7 +48,10 @@ func AppendSpool(home string, e event.Envelope) error {
 		return err
 	}
 	// Zero-padded so that names sort by age.
-	path := filepath.Join(dir, fmt.Sprintf("%016d.jsonl", time.Now().UnixMicro()))
+	fresh := func() string {
+		return filepath.Join(dir, fmt.Sprintf("%016d-%d.jsonl", time.Now().UnixMicro(), os.Getpid()))
+	}
+	path := fresh()
 	if len(files) > 0 {
 		newest := files[len(files)-1]
 		if info, err := os.Stat(newest); err == nil && info.Size() < spoolRotateBytes {
@@ -58,8 +61,10 @@ func AppendSpool(home string, e event.Envelope) error {
 
 	for {
 		f, err := lockFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND)
-		if errors.Is(err, errRemoved) {
-			continue // replayed and deleted while we waited: start it again
+		if errors.Is(err, errRemoved) || errors.Is(err, errLocked) {
+			// Being replayed. Never wait: the caller has a deadline.
+			path = fresh()
+			continue
 		}
 		if err != nil {
 			return err
@@ -91,19 +96,27 @@ func SpoolFiles(home string) ([]string, error) {
 	return files, nil
 }
 
-var errRemoved = errors.New("file was removed")
+var (
+	errRemoved = errors.New("file was removed")
+	errLocked  = errors.New("file is locked")
+)
 
-// lockFile opens path and takes an exclusive lock on it. Closing unlocks.
+// lockFile opens path and takes an exclusive lock on it without waiting.
+// Closing unlocks.
 func lockFile(path string, flag int) (*os.File, error) {
 	f, err := os.OpenFile(path, flag, 0o600)
 	if err != nil {
 		return nil, fmt.Errorf("open spool file: %w", err)
 	}
 	fail := func(err error) (*os.File, error) { return nil, errors.Join(err, f.Close()) }
-	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX); err != nil {
+	err = syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
+	if errors.Is(err, syscall.EWOULDBLOCK) {
+		return fail(errLocked)
+	}
+	if err != nil {
 		return fail(fmt.Errorf("lock spool file: %w", err))
 	}
-	// Whoever held the lock may have deleted the file we opened.
+	// Whoever held the lock before may have deleted the file we opened.
 	opened, err := f.Stat()
 	if err != nil {
 		return fail(fmt.Errorf("stat spool file: %w", err))
@@ -142,8 +155,8 @@ func (s *Store) ReplaySpool(ctx context.Context, home string, maxFiles int) (Rep
 
 func (s *Store) replayFile(ctx context.Context, home, path string, total *ReplayResult) (err error) {
 	f, err := lockFile(path, os.O_RDONLY)
-	if errors.Is(err, errRemoved) || errors.Is(err, fs.ErrNotExist) {
-		return nil // another process replayed it
+	if errors.Is(err, errRemoved) || errors.Is(err, errLocked) || errors.Is(err, fs.ErrNotExist) {
+		return nil // another process has it
 	}
 	if err != nil {
 		return err

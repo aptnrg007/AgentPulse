@@ -15,8 +15,8 @@ func TestRunExitCodes(t *testing.T) {
 		stdin string
 		want  int
 	}{
-		{"record", []string{"hook", "record"}, `{"hook_event_name":"Stop"}`, 0},
-		{"record garbage", []string{"hook", "record"}, "\x00\xff{{{", 0},
+		{"claude", []string{"hook", "claude"}, `{"hook_event_name":"Stop"}`, 0},
+		{"claude garbage", []string{"hook", "claude"}, "\x00\xff{{{", 0},
 		{"unknown hook", []string{"hook", "nope"}, "", 0},
 		{"bare hook", []string{"hook"}, "", 0},
 		{"no args prints help", []string{}, "", 0},
@@ -42,7 +42,7 @@ func TestRunExitsZeroWhenHomeIsUnwritable(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("AGENTPULSE_HOME", file)
-	if got := run(t.Context(), []string{"hook", "record"}, strings.NewReader("{}"), io.Discard, io.Discard); got != 0 {
+	if got := run(t.Context(), []string{"hook", "claude"}, strings.NewReader("{}"), io.Discard, io.Discard); got != 0 {
 		t.Errorf("exit = %d, want 0", got)
 	}
 }

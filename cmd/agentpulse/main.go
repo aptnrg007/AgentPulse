@@ -18,8 +18,8 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 	// Everything under `hook` exits 0, even when misconfigured: a non-zero
 	// exit would interfere with Claude Code.
 	if len(args) > 0 && args[0] == "hook" {
-		if len(args) > 1 && args[1] == "record" {
-			hook.RunRecord(stdin)
+		if len(args) > 1 && args[1] == "claude" {
+			hook.Run(ctx, stdin)
 		}
 		return 0
 	}

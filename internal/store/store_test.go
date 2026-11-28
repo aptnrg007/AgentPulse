@@ -120,6 +120,37 @@ func TestOpenAndMigrations(t *testing.T) {
 	}
 }
 
+func TestReadOnlyDatabaseRecovers(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root ignores file permissions")
+	}
+	home := t.TempDir()
+	path := filepath.Join(home, DBFile)
+	open := func() (*Store, error) { return Open(context.Background(), path) }
+	run := func(sec int) error {
+		s, err := open()
+		if err != nil {
+			return err
+		}
+		return errors.Join(s.Ingest(context.Background(), ev("a", event.Notification, sec)), s.Close())
+	}
+	if err := run(0); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(path, 0o400); err != nil {
+		t.Fatal(err)
+	}
+	if err := run(1); err == nil {
+		t.Fatal("wrote to a read-only database")
+	}
+	if err := os.Chmod(path, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := run(2); err != nil {
+		t.Fatalf("after restoring permissions: %v", err)
+	}
+}
+
 func TestIngestSession(t *testing.T) {
 	repo := t.TempDir()
 	sub := filepath.Join(repo, "pkg", "deep")

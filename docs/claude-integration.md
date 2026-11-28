@@ -137,10 +137,13 @@ starts with `Exit code N`.
 | PermissionDenied | No fixture for `permission.denied` |
 | StopFailure | No fixture for `turn.failed`; needs an API error |
 
-## M0 exception to "no raw secrets on disk"
+## M0 recordings were not redacted
 
-`agentpulse hook record` and `scripts/otlp-dump` write unredacted data to
-`$AGENTPULSE_HOME/raw/` (mode 0600), because redaction arrives in M1.4.
+The M0 recorder and `scripts/otlp-dump` wrote unredacted data to
+`$AGENTPULSE_HOME/raw/` (mode 0600), because redaction did not exist yet. The
+recorder was removed in M1.6; `hook claude` redacts before every write. Delete
+`raw/` once it is no longer needed. Recording new fixtures means restoring the
+recorder from git history (commit `85ef341`).
 
 ## PLAN.md edits (applied after M0 review)
 
@@ -160,3 +163,23 @@ starts with `Exit code N`.
    `target`.
 8. M1.5 and M1.8: handle sessions with no start, no end or no model.
 9. M2.3: say that running sessions need a restart before usage is collected.
+
+## M1 measurements
+
+**Hook latency** (`scripts/bench-hook.sh`, WSL2, ext4, 16 threads, default
+config, one process per event, no concurrency). Target: p99 under 50 ms.
+
+| Payload | Runs | p50 | p95 | p99 | max |
+| --- | --- | --- | --- | --- | --- |
+| Largest PostToolUse fixture (1.6 KB) | 1000 | 9.0 ms | 9.8 ms | 10.9 ms | 16.8 ms |
+| Same with a 256 KB response | 300 | 13.7 ms | 16.6 ms | 20.9 ms | 24.5 ms |
+
+**Payloads over `max_stdin_bytes`.** Claude Code writes `tool_use_id` after
+`tool_response`, so cutting a large payload would lose the ID. The hook keeps the
+complete leading fields, takes `tool_use_id` and `duration_ms` from the end, and
+marks the event `provider_data.truncated`.
+
+**Read-only database.** Opening one leaves `-wal` and `-shm` files that are also
+read-only, and they stay so after the database's permissions are restored. Every
+later write then fails. `store.Open` makes them writable again when the database
+is.
