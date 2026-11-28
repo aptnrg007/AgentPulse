@@ -1,0 +1,209 @@
+// Package event defines the provider-neutral v0 envelope that AgentPulse
+// stores. See docs/event-schema.md and schema.json.
+package event
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+)
+
+// Spec identifies the envelope version.
+const Spec = "agentpulse.event/v0"
+
+// Kind says what happened.
+type Kind string
+
+// The v0 kinds. M2 adds usage.api_request and permission.decided.
+const (
+	SessionStarted      Kind = "session.started"
+	SessionEnded        Kind = "session.ended"
+	PromptSubmitted     Kind = "prompt.submitted"
+	ToolStarted         Kind = "tool.started"
+	ToolCompleted       Kind = "tool.completed"
+	ToolFailed          Kind = "tool.failed"
+	PermissionRequested Kind = "permission.requested"
+	PermissionDenied    Kind = "permission.denied"
+	AgentStarted        Kind = "agent.started"
+	AgentStopped        Kind = "agent.stopped"
+	TurnCompleted       Kind = "turn.completed"
+	TurnFailed          Kind = "turn.failed"
+	ContextCompacted    Kind = "context.compacted"
+	Notification        Kind = "notification"
+	ProviderUnknown     Kind = "provider.unknown"
+)
+
+// Kinds lists every kind.
+var Kinds = []Kind{
+	SessionStarted, SessionEnded, PromptSubmitted, ToolStarted, ToolCompleted,
+	ToolFailed, PermissionRequested, PermissionDenied, AgentStarted, AgentStopped,
+	TurnCompleted, TurnFailed, ContextCompacted, Notification, ProviderUnknown,
+}
+
+// aboutTool reports whether events of this kind must name a tool.
+func (k Kind) aboutTool() bool {
+	switch k {
+	case ToolStarted, ToolCompleted, ToolFailed, PermissionRequested, PermissionDenied:
+		return true
+	}
+	return false
+}
+
+// Category groups tools across providers.
+type Category string
+
+// The tool categories.
+const (
+	Shell     Category = "shell"
+	FileRead  Category = "file.read"
+	FileWrite Category = "file.write"
+	Search    Category = "search"
+	Web       Category = "web"
+	Agent     Category = "agent"
+	MCP       Category = "mcp"
+	Task      Category = "task"
+	Other     Category = "other"
+)
+
+// Categories lists every category.
+var Categories = []Category{Shell, FileRead, FileWrite, Search, Web, Agent, MCP, Task, Other}
+
+// Status is how a tool call or turn ended.
+type Status string
+
+// The statuses.
+const (
+	OK     Status = "ok"
+	Failed Status = "error"
+)
+
+// NullString is a string whose empty value is written as JSON null.
+type NullString string
+
+// MarshalJSON implements json.Marshaler.
+func (s NullString) MarshalJSON() ([]byte, error) {
+	if s == "" {
+		return []byte("null"), nil
+	}
+	return json.Marshal(string(s))
+}
+
+// Envelope is one event. Until privacy redaction has run, Tool.Target and
+// Content hold raw input and must not be written anywhere.
+type Envelope struct {
+	Spec      string    `json:"spec"`
+	ID        string    `json:"id"`
+	Time      time.Time `json:"time"`
+	Provider  Provider  `json:"provider"`
+	SessionID string    `json:"session_id"`
+	// Project is null until the writer resolves it from the working directory.
+	Project     *Project    `json:"project"`
+	Kind        Kind        `json:"kind"`
+	Correlation Correlation `json:"correlation"`
+	Tool        *Tool       `json:"tool"`
+	Outcome     *Outcome    `json:"outcome"`
+	Privacy     Privacy     `json:"privacy"`
+	// Content is only persisted when content capture is enabled.
+	Content      *Content       `json:"content,omitempty"`
+	ProviderData map[string]any `json:"provider_data"`
+}
+
+// Provider is the assistant that produced the event.
+type Provider struct {
+	Name    string     `json:"name"`
+	Version NullString `json:"version"`
+}
+
+// Project is the repository or directory a session works in.
+type Project struct {
+	ID   string `json:"id"`
+	Root string `json:"root"`
+}
+
+// Correlation links related events.
+type Correlation struct {
+	PromptID  NullString `json:"prompt_id"`
+	ToolUseID NullString `json:"tool_use_id"`
+	AgentID   NullString `json:"agent_id"`
+	AgentType NullString `json:"agent_type"`
+}
+
+// Tool describes the tool an event is about.
+type Tool struct {
+	Name     string   `json:"name"`
+	Category Category `json:"category"`
+	// Target is what the tool acted on: a path, command, pattern or host.
+	Target    NullString `json:"target"`
+	MCPServer NullString `json:"mcp_server"`
+}
+
+// Outcome says how something ended.
+type Outcome struct {
+	Status     Status `json:"status"`
+	DurationMS *int64 `json:"duration_ms"`
+	// Error is a short class such as "exit code 1", never tool output.
+	Error NullString `json:"error"`
+}
+
+// Privacy records what redaction did. It never holds content.
+type Privacy struct {
+	ContentCaptured bool          `json:"content_captured"`
+	Redactions      int           `json:"redactions"`
+	DetectorHits    []DetectorHit `json:"detector_hits"`
+}
+
+// DetectorHit counts the matches of one detector rule.
+type DetectorHit struct {
+	Rule  string `json:"rule"`
+	Count int    `json:"count"`
+}
+
+// Content is what the user or the model wrote.
+type Content struct {
+	Prompt    string          `json:"prompt,omitempty"`
+	ToolInput json.RawMessage `json:"tool_input,omitempty"`
+}
+
+// Validate checks the invariants that schema.json also describes.
+func (e Envelope) Validate() error {
+	var errs []error
+	check := func(ok bool, format string, args ...any) {
+		if !ok {
+			errs = append(errs, fmt.Errorf(format, args...))
+		}
+	}
+
+	check(e.Spec == Spec, "spec is %q", e.Spec)
+	check(idPattern.MatchString(e.ID), "malformed id %q", e.ID)
+	check(!e.Time.IsZero(), "time is missing")
+	_, offset := e.Time.Zone()
+	check(offset == 0, "time is not UTC")
+	check(e.Provider.Name != "", "provider.name is missing")
+	id, ok := strings.CutPrefix(e.SessionID, e.Provider.Name+":")
+	check(ok && id != "", "session_id %q is not <provider>:<id>", e.SessionID)
+	check(slices.Contains(Kinds, e.Kind), "unknown kind %q", e.Kind)
+	check(!e.Kind.aboutTool() || e.Tool != nil, "%s needs a tool", e.Kind)
+
+	if p := e.Project; p != nil {
+		check(p.ID == ProjectID(p.Root), "project.id does not match project.root")
+		check(filepath.IsAbs(p.Root), "project.root is not absolute")
+	}
+	if t := e.Tool; t != nil {
+		check(t.Name != "", "tool.name is missing")
+		check(slices.Contains(Categories, t.Category), "unknown category %q", t.Category)
+	}
+	if o := e.Outcome; o != nil {
+		check(o.Status == OK || o.Status == Failed, "unknown status %q", o.Status)
+		check(o.DurationMS == nil || *o.DurationMS >= 0, "negative duration")
+	}
+	check(e.Privacy.Redactions >= 0, "negative redaction count")
+	for _, h := range e.Privacy.DetectorHits {
+		check(h.Rule != "" && h.Count > 0, "empty detector hit")
+	}
+	check(e.Content == nil || e.Privacy.ContentCaptured, "content present but not marked captured")
+	return errors.Join(errs...)
+}

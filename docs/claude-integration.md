@@ -142,7 +142,7 @@ starts with `Exit code N`.
 `agentpulse hook record` and `scripts/otlp-dump` write unredacted data to
 `$AGENTPULSE_HOME/raw/` (mode 0600), because redaction arrives in M1.4.
 
-## Proposed PLAN.md edits (not applied)
+## PLAN.md edits (applied after M0 review)
 
 1. Treat a UserPromptSubmit whose prompt starts with `<agent-message ` as
    injected: do not count it as a prompt, and give it a ULID. Check other
