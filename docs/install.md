@@ -2,6 +2,8 @@
 
 Linux and macOS, amd64 and arm64. Windows is not supported.
 
+AgentPulse has been used with Claude Code 2.1.332 on Linux. On macOS the automated
+tests pass, but it has not yet been used with Claude Code there.
 AgentPulse is tested with Claude Code 2.1.332. `agentpulse doctor` warns when
 yours is newer.
 

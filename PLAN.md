@@ -6,7 +6,7 @@ The first target is narrower: **M1 is done when `agentpulse install claude` foll
 
 Rules: one task at a time, tick it when its acceptance criteria pass, and **stop for review at the end of each milestone** (see CLAUDE.md).
 
-Status: M5 in progress. M4 done and merged. M2 2.7 deferred. M0 recording gaps are still open (see docs/claude-integration.md).
+Status: M5 tasks done; PR #4 awaits review and merge, then the user tags v0.1.0. M2 2.7 deferred. M0 recording gaps are still open (see docs/claude-integration.md).
 
 ---
 
@@ -210,8 +210,8 @@ Counters are incremented only when the event insert actually inserted a row (che
 ## M5 — Hardening and v0.1.0
 
 - [x] **5.1 Data lifecycle.** Retention (`[retention] days = 90`, 0 keeps everything; pruning at most once per day from the hook or serve), `sessions delete <id>`, `data clear` (with confirmation), `data vacuum`. Deleted text must be gone from the database files. Events get a permanent sequence number first, since VACUUM may renumber implicit row IDs.
-- [ ] **5.2 Robustness.** Recovery tests (corrupt spool line, DB locked, disk full simulation), a performance test in CI, config validation messages.
-- [ ] **5.3 Release preparation.** GitHub Actions testing Linux and macOS; goreleaser for darwin and linux, amd64 and arm64, with checksums, checked locally without publishing; install docs, security docs, example configs. The user tags v0.1.0.
+- [x] **5.2 Robustness.** Recovery tests (corrupt spool line, DB locked, disk full simulation), a performance test in CI, config validation messages.
+- [x] **5.3 Release preparation.** GitHub Actions testing Linux and macOS; goreleaser for darwin and linux, amd64 and arm64, with checksums, checked locally without publishing; install docs, security docs, example configs. The user tags v0.1.0.
 
 ---
 
