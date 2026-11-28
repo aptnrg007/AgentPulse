@@ -45,7 +45,9 @@ func start(t *testing.T, handler func(net.Listener) http.Handler) (base string, 
 	return "http://" + l.Addr().String(), stop
 }
 
-func appHandler(l net.Listener) http.Handler { return App(l, token) }
+func appHandler(l net.Listener) http.Handler {
+	return App(l, token, &API{Log: slog.New(slog.DiscardHandler)})
+}
 
 func TestListenIsLoopbackOnly(t *testing.T) {
 	l, err := Listen(0)

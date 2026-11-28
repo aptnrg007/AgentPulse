@@ -336,6 +336,9 @@ func TestQueries(t *testing.T) {
 	}{
 		{SessionFilter{}, "bbb/ended aaa2/active aaa1/abandoned"},
 		{SessionFilter{Project: "alpha"}, "bbb/ended aaa1/abandoned"},
+		{SessionFilter{Search: "W/BET"}, "aaa2/active"},
+		{SessionFilter{Search: "aaa"}, "aaa2/active aaa1/abandoned"},
+		{SessionFilter{Search: "%"}, ""},
 		{SessionFilter{Project: "/w/beta"}, "aaa2/active"},
 		{SessionFilter{Since: base.Add(100 * time.Second)}, "bbb/ended aaa2/active"},
 		{SessionFilter{Status: StatusAbandoned}, "aaa1/abandoned"},

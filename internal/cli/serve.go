@@ -7,6 +7,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"syscall"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -52,7 +53,9 @@ func serveCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			endpoints := []server.Endpoint{{Listener: listener, Handler: server.App(listener, token)}}
+			api := &server.API{DB: a.db, Home: a.home, Log: log,
+				IdleTimeout: time.Duration(a.cfg.Sessions.IdleTimeout)}
+			endpoints := []server.Endpoint{{Listener: listener, Handler: server.App(listener, token, api)}}
 			// Not fatal either: another collector may hold the port.
 			if telemetry, err := server.Listen(otlpPort); err != nil {
 				log.Warn("no telemetry receiver", "error", err.Error())

@@ -120,7 +120,7 @@ func TestReadJSONAndEmpty(t *testing.T) {
 		t.Fatalf("%d events, %v", len(events), err)
 	}
 	var shown struct {
-		Session sessionJSON       `json:"session"`
+		Session json.RawMessage   `json:"session"`
 		Events  []json.RawMessage `json:"events"`
 	}
 	if err := json.Unmarshal([]byte(execute(t, "sessions", "show", "aaaa", "--json")), &shown); err != nil || len(shown.Events) != 19 {

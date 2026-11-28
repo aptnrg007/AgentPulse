@@ -44,9 +44,12 @@ type Session struct {
 // SessionFilter selects sessions. Zero fields do not filter.
 type SessionFilter struct {
 	Project string // name, root path or ID
-	Since   time.Time
-	Status  string
-	Limit   int
+	// Search matches part of the ID, project, model or working directory,
+	// ignoring case.
+	Search string
+	Since  time.Time
+	Status string
+	Limit  int
 	// IdleTimeout and Now decide which unfinished sessions are abandoned.
 	IdleTimeout time.Duration
 	Now         time.Time
@@ -79,6 +82,11 @@ func (s *Store) ListSessions(ctx context.Context, f SessionFilter) ([]Session, e
 	if f.Project != "" {
 		query += ` AND (project_name = ? OR root_path = ? OR project_id = ?)`
 		args = append(args, f.Project, f.Project, f.Project)
+	}
+	if f.Search != "" {
+		query += ` AND instr(lower(id || ' ' || coalesce(project_name, '') || ' ' ||
+			coalesce(model, '') || ' ' || coalesce(cwd, '')), lower(?)) > 0`
+		args = append(args, f.Search)
 	}
 	if !f.Since.IsZero() {
 		query += ` AND last_event_at >= ?`
@@ -244,4 +252,97 @@ func (s *Store) QuickCheck(ctx context.Context) error {
 		return fmt.Errorf("quick_check: %s", result)
 	}
 	return nil
+}
+
+// Activity adds up the sessions active since a time.
+type Activity struct {
+	Sessions int `json:"sessions"`
+	Prompts  int `json:"prompts"`
+	Tools    int `json:"tools"`
+	Errors   int `json:"errors"`
+}
+
+// Activity counts what happened in the events since a time.
+func (s *Store) Activity(ctx context.Context, since time.Time) (Activity, error) {
+	var from int64
+	if !since.IsZero() {
+		from = since.UnixMilli()
+	}
+	var a Activity
+	// Events, not session counters: a long session may predate the period.
+	err := s.db.QueryRowContext(ctx, `
+		SELECT count(DISTINCT session_id),
+			coalesce(sum(kind = 'prompt.submitted' AND json_extract(body, '$.provider_data.injected') IS NULL), 0),
+			coalesce(sum(kind = 'tool.started'), 0),
+			coalesce(sum(kind IN ('tool.failed', 'turn.failed')), 0)
+		FROM events WHERE ts >= ?`, from).Scan(&a.Sessions, &a.Prompts, &a.Tools, &a.Errors)
+	if err != nil {
+		return a, fmt.Errorf("count activity: %w", err)
+	}
+	return a, nil
+}
+
+// ToolCount is how often a tool was called.
+type ToolCount struct {
+	Tool  string `json:"tool"`
+	Count int    `json:"count"`
+}
+
+// TopTools lists the most called tools since a time.
+func (s *Store) TopTools(ctx context.Context, since time.Time, limit int) ([]ToolCount, error) {
+	var from int64
+	if !since.IsZero() {
+		from = since.UnixMilli()
+	}
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT tool_name, count(*) AS n FROM events
+		WHERE kind = 'tool.started' AND ts >= ? AND tool_name IS NOT NULL
+		GROUP BY tool_name ORDER BY n DESC, tool_name LIMIT ?`, from, limit)
+	if err != nil {
+		return nil, fmt.Errorf("count tools: %w", err)
+	}
+	defer rows.Close()
+	out := []ToolCount{}
+	for rows.Next() {
+		var c ToolCount
+		if err := rows.Scan(&c.Tool, &c.Count); err != nil {
+			return nil, fmt.Errorf("scan tool count: %w", err)
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}
+
+// StreamEvent is an event with its position in arrival order.
+type StreamEvent struct {
+	Seq   int64
+	Event []byte // the encoded envelope
+}
+
+// LastSeq is the position of the newest event.
+func (s *Store) LastSeq(ctx context.Context) (int64, error) {
+	var seq int64
+	if err := s.db.QueryRowContext(ctx, "SELECT coalesce(max(rowid), 0) FROM events").Scan(&seq); err != nil {
+		return 0, fmt.Errorf("read last position: %w", err)
+	}
+	return seq, nil
+}
+
+// EventsAfter returns events that arrived after a position, in arrival order.
+func (s *Store) EventsAfter(ctx context.Context, seq int64, limit int) ([]StreamEvent, error) {
+	rows, err := s.db.QueryContext(ctx,
+		"SELECT rowid, body FROM events WHERE rowid > ? ORDER BY rowid LIMIT ?", seq, limit)
+	if err != nil {
+		return nil, fmt.Errorf("query new events: %w", err)
+	}
+	defer rows.Close()
+	var out []StreamEvent
+	for rows.Next() {
+		var e StreamEvent
+		if err := rows.Scan(&e.Seq, &e.Event); err != nil {
+			return nil, fmt.Errorf("scan new event: %w", err)
+		}
+		out = append(out, e)
+	}
+	return out, rows.Err()
 }

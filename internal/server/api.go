@@ -1,0 +1,330 @@
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"strconv"
+	"time"
+
+	"github.com/aptnrg007/AgentPulse/internal/event"
+	"github.com/aptnrg007/AgentPulse/internal/store"
+	"github.com/aptnrg007/AgentPulse/internal/usage"
+)
+
+// API is what the JSON endpoints read.
+type API struct {
+	DB   *store.Store
+	Home string // where the pricing override lives
+	Log  *slog.Logger
+	// IdleTimeout decides which unfinished sessions are abandoned.
+	IdleTimeout time.Duration
+	// Now and Zone default to the clock and local time.
+	Now  func() time.Time
+	Zone *time.Location
+	// Poll is how often the event stream looks for new events.
+	Poll, Heartbeat time.Duration
+}
+
+const (
+	defaultDays     = 7
+	maxDays         = 3650
+	defaultSessions = 100
+	maxSessions     = 1000
+	recentSessions  = 8
+	topTools        = 8
+	streamBatch     = 100
+)
+
+// The responses. web/src/types/api.ts mirrors them.
+type (
+	overviewResponse struct {
+		Days     int               `json:"days"`
+		Activity store.Activity    `json:"activity"`
+		Usage    usage.Totals      `json:"usage"`
+		Coverage usage.Coverage    `json:"coverage"`
+		ByDay    []usage.Group     `json:"by_day"`
+		TopTools []store.ToolCount `json:"top_tools"`
+		Recent   []store.Session   `json:"recent"`
+	}
+	sessionsResponse struct {
+		Sessions []store.Session `json:"sessions"`
+		// More says the limit cut the list short.
+		More bool `json:"more"`
+	}
+	sessionResponse struct {
+		Session store.Session `json:"session"`
+		Usage   usage.Report  `json:"usage"`
+	}
+	eventsResponse struct {
+		Rows []event.Row `json:"rows"`
+	}
+	usageResponse struct {
+		Days     int            `json:"days"`
+		Report   usage.Report   `json:"report"`
+		Coverage usage.Coverage `json:"coverage"`
+		Prices   usage.Table    `json:"prices"`
+		// PriceWarning is set when the user's pricing.json could not be used.
+		PriceWarning string `json:"price_warning,omitempty"`
+	}
+	errorResponse struct {
+		Error string `json:"error"`
+	}
+)
+
+// badRequest is an error that is the caller's to fix.
+type badRequest string
+
+func (e badRequest) Error() string { return string(e) }
+
+func (a *API) now() time.Time {
+	if a.Now != nil {
+		return a.Now()
+	}
+	return time.Now()
+}
+
+func (a *API) zone() *time.Location {
+	if a.Zone != nil {
+		return a.Zone
+	}
+	return time.Local
+}
+
+func (a *API) register(mux *http.ServeMux) {
+	handle := func(pattern string, f func(*http.Request) (any, error)) {
+		mux.HandleFunc("GET "+pattern, func(w http.ResponseWriter, r *http.Request) {
+			v, err := f(r)
+			status := http.StatusOK
+			var bad badRequest
+			switch {
+			case err == nil:
+			case errors.As(err, &bad), errors.Is(err, store.ErrAmbiguous):
+				status, v = http.StatusBadRequest, errorResponse{err.Error()}
+			case errors.Is(err, store.ErrNotFound):
+				status, v = http.StatusNotFound, errorResponse{err.Error()}
+			default:
+				a.Log.Error("request failed", "path", r.URL.Path, "error", err.Error())
+				status, v = http.StatusInternalServerError, errorResponse{"internal error; see serve.log"}
+			}
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(status)
+			if err := json.NewEncoder(w).Encode(v); err != nil {
+				a.Log.Warn("response not written", "error", err.Error())
+			}
+		})
+	}
+	handle("/api/overview", a.overview)
+	handle("/api/sessions", a.sessions)
+	handle("/api/sessions/{id}", a.session)
+	handle("/api/sessions/{id}/events", a.events)
+	handle("/api/usage", a.usage)
+	mux.HandleFunc("GET /api/events/stream", a.stream)
+	handle("/api/", func(*http.Request) (any, error) { return nil, store.ErrNotFound })
+}
+
+// period reads ?days=N. 0 means everything.
+func (a *API) period(r *http.Request) (int, time.Time, error) {
+	days := defaultDays
+	if v := r.URL.Query().Get("days"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 0 || n > maxDays {
+			return 0, time.Time{}, badRequest(fmt.Sprintf("days must be 0 to %d", maxDays))
+		}
+		days = n
+	}
+	if days == 0 {
+		return 0, time.Time{}, nil
+	}
+	// Whole days: from midnight, today included.
+	now := a.now().In(a.zone())
+	return days, time.Date(now.Year(), now.Month(), now.Day()-days+1, 0, 0, 0, 0, a.zone()), nil
+}
+
+func (a *API) filter() store.SessionFilter {
+	return store.SessionFilter{IdleTimeout: a.IdleTimeout, Now: a.now()}
+}
+
+func (a *API) report(ctx context.Context, since time.Time, sessionID string) (usage.Report, usage.Table, string, error) {
+	// Read each time, so that edits to the override apply at once.
+	table, tableErr := usage.LoadTable(a.Home)
+	warning := ""
+	if tableErr != nil {
+		if table == nil {
+			return usage.Report{}, nil, "", tableErr
+		}
+		warning = tableErr.Error()
+	}
+	rows, err := a.DB.ListAPIRequests(ctx, since, sessionID)
+	if err != nil {
+		return usage.Report{}, nil, "", err
+	}
+	return usage.Summarize(rows, table, a.zone()), table, warning, nil
+}
+
+func (a *API) overview(r *http.Request) (any, error) {
+	days, since, err := a.period(r)
+	if err != nil {
+		return nil, err
+	}
+	ctx := r.Context()
+	out := overviewResponse{Days: days}
+	if out.Activity, err = a.DB.Activity(ctx, since); err != nil {
+		return nil, err
+	}
+	report, _, _, err := a.report(ctx, since, "")
+	if err != nil {
+		return nil, err
+	}
+	out.Usage, out.ByDay = report.Total, report.ByDay
+	if out.Coverage, err = a.DB.Coverage(ctx, since); err != nil {
+		return nil, err
+	}
+	if out.TopTools, err = a.DB.TopTools(ctx, since, topTools); err != nil {
+		return nil, err
+	}
+	filter := a.filter()
+	filter.Limit = recentSessions
+	if out.Recent, err = a.DB.ListSessions(ctx, filter); err != nil {
+		return nil, err
+	}
+	if out.Recent == nil {
+		out.Recent = []store.Session{}
+	}
+	return out, nil
+}
+
+func (a *API) sessions(r *http.Request) (any, error) {
+	q := r.URL.Query()
+	filter := a.filter()
+	filter.Search, filter.Project, filter.Status = q.Get("q"), q.Get("project"), q.Get("status")
+	limit := defaultSessions
+	if v := q.Get("limit"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 || n > maxSessions {
+			return nil, badRequest(fmt.Sprintf("limit must be 1 to %d", maxSessions))
+		}
+		limit = n
+	}
+	filter.Limit = limit + 1 // to learn whether there are more
+	sessions, err := a.DB.ListSessions(r.Context(), filter)
+	if err != nil {
+		return nil, err
+	}
+	out := sessionsResponse{Sessions: sessions, More: len(sessions) > limit}
+	if out.More {
+		out.Sessions = sessions[:limit]
+	}
+	if out.Sessions == nil {
+		out.Sessions = []store.Session{}
+	}
+	return out, nil
+}
+
+func (a *API) session(r *http.Request) (any, error) {
+	s, err := a.DB.GetSession(r.Context(), r.PathValue("id"), a.filter())
+	if err != nil {
+		return nil, err
+	}
+	report, _, _, err := a.report(r.Context(), time.Time{}, s.ID)
+	if err != nil {
+		return nil, err
+	}
+	return sessionResponse{Session: s, Usage: report}, nil
+}
+
+func (a *API) events(r *http.Request) (any, error) {
+	s, err := a.DB.GetSession(r.Context(), r.PathValue("id"), a.filter())
+	if err != nil {
+		return nil, err
+	}
+	events, err := a.DB.ListEvents(r.Context(), store.EventFilter{SessionID: s.ID})
+	if err != nil {
+		return nil, err
+	}
+	return eventsResponse{Rows: event.Timeline(events)}, nil
+}
+
+func (a *API) usage(r *http.Request) (any, error) {
+	days, since, err := a.period(r)
+	if err != nil {
+		return nil, err
+	}
+	out := usageResponse{Days: days}
+	if out.Report, out.Prices, out.PriceWarning, err = a.report(r.Context(), since, ""); err != nil {
+		return nil, err
+	}
+	if out.Coverage, err = a.DB.Coverage(r.Context(), since); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// stream sends each new event as a server-sent event. Hooks write from other
+// processes, so it polls the database.
+func (a *API) stream(w http.ResponseWriter, r *http.Request) {
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		http.Error(w, "streaming is not supported", http.StatusInternalServerError)
+		return
+	}
+	poll, heartbeat := a.Poll, a.Heartbeat
+	if poll <= 0 {
+		poll = time.Second
+	}
+	if heartbeat <= 0 {
+		heartbeat = 15 * time.Second
+	}
+	ctx := r.Context()
+	// A browser reconnecting says where it was; a new one starts from now.
+	last, err := strconv.ParseInt(r.Header.Get("Last-Event-ID"), 10, 64)
+	if err != nil {
+		if last, err = a.DB.LastSeq(ctx); err != nil {
+			a.Log.Error("event stream", "error", err.Error())
+			http.Error(w, "internal error", http.StatusInternalServerError)
+			return
+		}
+	}
+	w.Header().Set("Content-Type", "text/event-stream")
+	fmt.Fprint(w, "retry: 2000\n\n")
+	flusher.Flush()
+
+	ticker := time.NewTicker(poll)
+	defer ticker.Stop()
+	quiet := time.Now()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+		events, err := a.DB.EventsAfter(ctx, last, streamBatch)
+		if err != nil {
+			if ctx.Err() == nil {
+				a.Log.Warn("event stream", "error", err.Error())
+			}
+			return // the browser reconnects
+		}
+		for _, e := range events {
+			// An encoded envelope has no line breaks.
+			if _, err := fmt.Fprintf(w, "id: %d\ndata: %s\n\n", e.Seq, e.Event); err != nil {
+				return
+			}
+			last = e.Seq
+		}
+		switch {
+		case len(events) > 0:
+		case time.Since(quiet) >= heartbeat:
+			if _, err := fmt.Fprint(w, ": still here\n\n"); err != nil {
+				return
+			}
+		default:
+			continue
+		}
+		quiet = time.Now()
+		flusher.Flush()
+	}
+}
