@@ -43,23 +43,27 @@ are sensitive, treat the database as sensitive.
 ## Redaction, and its limits
 
 Redaction runs in the hook process before anything is written to the database, the
-spool or the logs. It recognizes AWS keys, GitHub, Slack, Stripe, Google,
-OpenAI and Anthropic keys, JWTs, PEM private keys, passwords in URLs, bearer
-tokens, and `password`, `secret`, `token` or `api_key` assignments and flags with
-a random-looking value. For formats with a public prefix the first four
-characters are kept; for passwords nothing is.
+spool or the logs. It recognizes:
+
+- AWS keys, GitHub, Slack, Stripe, Google, OpenAI and Anthropic keys, JWTs and
+  PEM private keys
+- passwords in URLs, bearer tokens and Basic authentication headers
+- passwords given to `curl -u`, `mysql -p`, `mariadb -p` and `sshpass -p`
+- environment variables ending `_PASS`, `_PWD` or `PASSWORD`
+- `password`, `secret`, `token` or `api_key` assignments and flags with a
+  random-looking value
+
+For formats with a public prefix the first four characters are kept; for
+passwords nothing is.
 
 **It is pattern matching, and it misses things.** Each of these is currently
 stored **as written**:
 
 | Form | Example |
 | --- | --- |
-| `curl -u` | `curl -u admin:S3cretPass9 https://x` |
-| Basic authentication header | `Authorization: Basic YWRtaW46…` |
-| `mysql -p`, `sshpass -p` | `mysql -uroot -pS3cretPass9` |
-| Names such as `DB_PASS` | `export DB_PASS=S3cretPass9` |
 | A password piped in | `echo "S3cretPass9" \| docker login --password-stdin` |
-| A password made of words, or under 8 characters | `password=correcthorsebattery` |
+| A lower-case assignment of words, or under 8 characters | `password=correcthorsebattery` |
+| A password flag of another program | `7z a -pS3cretPass9 x.7z` |
 | A secret with nothing to identify it | `git commit -m 'the code is S3cretPass9'` |
 
 The list is not complete.
