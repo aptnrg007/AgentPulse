@@ -1,0 +1,20 @@
+{
+  "received_at": "2026-11-28T07:54:12.292923624Z",
+  "claude_version": "2.1.332",
+  "payload": {
+    "background_tasks": [],
+    "cwd": "/home/user/projects/session-test",
+    "effort": {
+      "level": "medium"
+    },
+    "hook_event_name": "Stop",
+    "last_assistant_message": "lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor lorem ipsum dolor sit amet consectetur adipiscing eli",
+    "permission_mode": "auto",
+    "prompt_id": "5e74477b-7811-4495-a156-2a6767dbbb32",
+    "scratchpad_dir": "/tmp/claude-1000/-home-user-projects-session-test/cf312479-7085-462a-a7ec-266e0ea37952/scratchpad",
+    "session_crons": [],
+    "session_id": "cf312479-7085-462a-a7ec-266e0ea37952",
+    "stop_hook_active": false,
+    "transcript_path": "/home/user/.claude/projects/-home-user-projects-session-test/cf312479-7085-462a-a7ec-266e0ea37952.jsonl"
+  }
+}

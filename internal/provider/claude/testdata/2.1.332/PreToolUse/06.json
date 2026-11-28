@@ -1,0 +1,22 @@
+{
+  "received_at": "2026-11-28T07:13:53.94736954Z",
+  "claude_version": "2.1.332",
+  "payload": {
+    "cwd": "/home/user/projects",
+    "effort": {
+      "level": "medium"
+    },
+    "hook_event_name": "PreToolUse",
+    "permission_mode": "auto",
+    "prompt_id": "0206f85a-68e9-4921-af39-29cb19c45ff1",
+    "scratchpad_dir": "/tmp/claude-1000/-home-user-projects/56630622-6b22-4cd3-8d1b-3c45b0ba2074/scratchpad",
+    "session_id": "56630622-6b22-4cd3-8d1b-3c45b0ba2074",
+    "tool_input": {
+      "command": "cd /home/user/projects/session-test && python3 -m unittest -v",
+      "description": "lorem ipsum dolor sit amet consec"
+    },
+    "tool_name": "Bash",
+    "tool_use_id": "toolu_01HMrNdhxBaMixCVjcF2YbY8",
+    "transcript_path": "/home/user/.claude/projects/-home-user-projects/56630622-6b22-4cd3-8d1b-3c45b0ba2074.jsonl"
+  }
+}

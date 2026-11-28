@@ -1,0 +1,20 @@
+{
+  "received_at": "2026-11-28T07:14:13.077927844Z",
+  "claude_version": "2.1.332",
+  "payload": {
+    "background_tasks": [],
+    "cwd": "/home/user/projects/session-test",
+    "effort": {
+      "level": "medium"
+    },
+    "hook_event_name": "Stop",
+    "last_assistant_message": "lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor lorem ipsum dolor sit amet consectetur adipiscing elit\n\ned do eiusmod tempor lorem ipsum dolor sit amet consectetur adipiscing eli\n sed do eiusmod tempor lorem ipsum dolor sit amet consectetur adipiscing elit sed d\n eiusmod tempor lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor lore\n\nipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempo\n\nlorem ipsum dolor sit\namet cons\nctetur adipiscing elit sed do eiusmod tempor lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor lorem ipsum dolor sit amet consectetur adipiscin\n elit sed do eiusmo\n tempor lorem ipsum dolor sit amet consectet\nr adipiscing elit sed do eiusmod tempor lorem ipsum dolor sit amet consectetur adipiscing elit\nsed do eiusmod tempor lorem ipsum dolor sit amet consectetur adipi\n\ning elit sed do eiusmod tempo\n\nlorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor lorem ipsum dolor sit amet consectetur adipiscing\nelit sed do eiusmod tempor lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusm\nd tempor lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor lorem ipsum dolor s\n\n amet consectetur adipiscing elit sed do eiusmod tempor lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor lorem ips\n\n dolor sit amet consectetur adipiscing elit sed do eiusmod tempor lorem ipsum dolor sit amet consectetu",
+    "permission_mode": "auto",
+    "prompt_id": "0206f85a-68e9-4921-af39-29cb19c45ff1",
+    "scratchpad_dir": "/tmp/claude-1000/-home-user-projects/56630622-6b22-4cd3-8d1b-3c45b0ba2074/scratchpad",
+    "session_crons": [],
+    "session_id": "56630622-6b22-4cd3-8d1b-3c45b0ba2074",
+    "stop_hook_active": false,
+    "transcript_path": "/home/user/.claude/projects/-home-user-projects/56630622-6b22-4cd3-8d1b-3c45b0ba2074.jsonl"
+  }
+}

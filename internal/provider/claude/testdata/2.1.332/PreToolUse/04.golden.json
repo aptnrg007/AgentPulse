@@ -1,0 +1,41 @@
+{
+  "spec": "agentpulse.event/v0",
+  "id": "evt_3eytr3bvlvoc6ioo23qasejxs4",
+  "time": "2026-11-28T07:13:52.735Z",
+  "provider": {
+    "name": "claude_code",
+    "version": null
+  },
+  "session_id": "claude_code:56630622-6b22-4cd3-8d1b-3c45b0ba2074",
+  "project": null,
+  "kind": "tool.started",
+  "correlation": {
+    "prompt_id": "0206f85a-68e9-4921-af39-29cb19c45ff1",
+    "tool_use_id": "toolu_011y1QaxhTrEjuFsiWhA14x4",
+    "agent_id": null,
+    "agent_type": null
+  },
+  "tool": {
+    "name": "Read",
+    "category": "file.read",
+    "target": "/home/user/projects/session-test/cart.py",
+    "mcp_server": null
+  },
+  "outcome": null,
+  "privacy": {
+    "content_captured": false,
+    "redactions": 0,
+    "detector_hits": []
+  },
+  "content": {
+    "tool_input": {
+      "file_path": "/home/user/projects/session-test/cart.py"
+    }
+  },
+  "provider_data": {
+    "cwd": "/home/user/projects",
+    "hook_event_name": "PreToolUse",
+    "permission_mode": "auto",
+    "transcript_path": "/home/user/.claude/projects/-home-user-projects/56630622-6b22-4cd3-8d1b-3c45b0ba2074.jsonl"
+  }
+}

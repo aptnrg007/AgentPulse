@@ -1,0 +1,13 @@
+{
+  "received_at": "2026-11-28T07:13:15.191541391Z",
+  "claude_version": "2.1.332",
+  "payload": {
+    "cwd": "/home/user/projects",
+    "hook_event_name": "SessionStart",
+    "model": "claude-sonnet-5-5",
+    "scratchpad_dir": "/tmp/claude-1000/-home-user-projects/56630622-6b22-4cd3-8d1b-3c45b0ba2074/scratchpad",
+    "session_id": "56630622-6b22-4cd3-8d1b-3c45b0ba2074",
+    "source": "startup",
+    "transcript_path": "/home/user/.claude/projects/-home-user-projects/56630622-6b22-4cd3-8d1b-3c45b0ba2074.jsonl"
+  }
+}

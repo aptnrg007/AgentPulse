@@ -1,0 +1,141 @@
+// Package config resolves the AgentPulse data directory and loads config.toml.
+package config
+
+import (
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/BurntSushi/toml"
+)
+
+// Config is the effective configuration: defaults overlaid with config.toml.
+type Config struct {
+	Capture  Capture  `toml:"capture"`
+	Hook     Hook     `toml:"hook"`
+	Sessions Sessions `toml:"sessions"`
+	Log      Log      `toml:"log"`
+}
+
+// Capture enables persisting content, which is off by default.
+type Capture struct {
+	Prompts    bool `toml:"prompts"`
+	ToolInputs bool `toml:"tool_inputs"`
+}
+
+// Hook bounds the hook hot path.
+type Hook struct {
+	DeadlineMS        int `toml:"deadline_ms"`
+	MaxStdinBytes     int `toml:"max_stdin_bytes"`
+	ScanResponseBytes int `toml:"scan_response_bytes"`
+}
+
+// Sessions controls how sessions are reported.
+type Sessions struct {
+	IdleTimeout Duration `toml:"idle_timeout"`
+}
+
+// Log controls the log files.
+type Log struct {
+	Level string `toml:"level"`
+}
+
+// Duration is a time.Duration written as a string such as "2h".
+type Duration time.Duration
+
+// UnmarshalText parses a Go duration string.
+func (d *Duration) UnmarshalText(text []byte) error {
+	v, err := time.ParseDuration(string(text))
+	if err != nil {
+		return fmt.Errorf("parse duration: %w", err)
+	}
+	*d = Duration(v)
+	return nil
+}
+
+// MarshalText formats the duration so that UnmarshalText reads it back.
+func (d Duration) MarshalText() ([]byte, error) {
+	return []byte(time.Duration(d).String()), nil
+}
+
+var logLevels = []string{"debug", "info", "warn", "error"}
+
+// Default returns the configuration used when config.toml says nothing.
+func Default() Config {
+	return Config{
+		Hook: Hook{
+			DeadlineMS:        250,
+			MaxStdinBytes:     4 << 20,
+			ScanResponseBytes: 256 << 10,
+		},
+		Sessions: Sessions{IdleTimeout: Duration(2 * time.Hour)},
+		Log:      Log{Level: "info"},
+	}
+}
+
+// Home returns the data directory: $AGENTPULSE_HOME, or ~/.agentpulse.
+func Home() (string, error) {
+	if dir := os.Getenv("AGENTPULSE_HOME"); dir != "" {
+		return dir, nil
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", fmt.Errorf("find home dir: %w", err)
+	}
+	return filepath.Join(home, ".agentpulse"), nil
+}
+
+// Path returns the location of config.toml under home.
+func Path(home string) string {
+	return filepath.Join(home, "config.toml")
+}
+
+// Load reads config.toml under home. A missing file gives the defaults. On any
+// error it returns the defaults too, so that a caller that must not fail, such
+// as the hook, can carry on with the safe settings.
+func Load(home string) (Config, error) {
+	path := Path(home)
+	cfg := Default()
+	meta, err := toml.DecodeFile(path, &cfg)
+	if errors.Is(err, fs.ErrNotExist) {
+		return Default(), nil
+	}
+	if err != nil {
+		return Default(), fmt.Errorf("load %s: %w", path, err)
+	}
+	if unknown := meta.Undecoded(); len(unknown) > 0 {
+		keys := make([]string, len(unknown))
+		for i, k := range unknown {
+			keys[i] = k.String()
+		}
+		return Default(), fmt.Errorf("load %s: unknown keys: %s", path, strings.Join(keys, ", "))
+	}
+	if err := cfg.validate(); err != nil {
+		return Default(), fmt.Errorf("load %s: %w", path, err)
+	}
+	return cfg, nil
+}
+
+func (c Config) validate() error {
+	var errs []error
+	positive := func(key string, v int64) {
+		if v <= 0 {
+			errs = append(errs, fmt.Errorf("%s must be positive", key))
+		}
+	}
+	positive("hook.deadline_ms", int64(c.Hook.DeadlineMS))
+	positive("hook.max_stdin_bytes", int64(c.Hook.MaxStdinBytes))
+	positive("sessions.idle_timeout", int64(c.Sessions.IdleTimeout))
+	if c.Hook.ScanResponseBytes < 0 {
+		errs = append(errs, errors.New("hook.scan_response_bytes must not be negative"))
+	}
+	if !slices.Contains(logLevels, c.Log.Level) {
+		errs = append(errs, fmt.Errorf("log.level must be one of %s", strings.Join(logLevels, ", ")))
+	}
+	return errors.Join(errs...)
+}

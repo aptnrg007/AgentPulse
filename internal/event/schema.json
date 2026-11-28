@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/aptnrg007/AgentPulse/internal/event/schema.json",
+  "title": "AgentPulse event envelope v0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["spec", "id", "time", "provider", "session_id", "project", "kind", "correlation", "tool", "outcome", "privacy", "provider_data"],
+  "properties": {
+    "spec": { "const": "agentpulse.event/v0" },
+    "id": { "type": "string", "pattern": "^evt_[0-9a-z]{26}$" },
+    "time": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$" },
+    "provider": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "version": { "type": ["string", "null"] }
+      }
+    },
+    "session_id": { "type": "string", "pattern": "^[a-z_]+:[\\s\\S]+$" },
+    "project": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["id", "root"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^prj_[a-z2-7]{16}$" },
+        "root": { "type": "string", "pattern": "^/" }
+      }
+    },
+    "kind": {
+      "enum": ["session.started", "session.ended", "prompt.submitted", "tool.started", "tool.completed", "tool.failed", "permission.requested", "permission.denied", "agent.started", "agent.stopped", "turn.completed", "turn.failed", "context.compacted", "notification", "provider.unknown"]
+    },
+    "correlation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["prompt_id", "tool_use_id", "agent_id", "agent_type"],
+      "properties": {
+        "prompt_id": { "$ref": "#/$defs/nullString" },
+        "tool_use_id": { "$ref": "#/$defs/nullString" },
+        "agent_id": { "$ref": "#/$defs/nullString" },
+        "agent_type": { "$ref": "#/$defs/nullString" }
+      }
+    },
+    "tool": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["name", "category", "target", "mcp_server"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "category": { "enum": ["shell", "file.read", "file.write", "search", "web", "agent", "mcp", "task", "other"] },
+        "target": { "$ref": "#/$defs/nullString" },
+        "mcp_server": { "$ref": "#/$defs/nullString" }
+      }
+    },
+    "outcome": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["status", "duration_ms", "error"],
+      "properties": {
+        "status": { "enum": ["ok", "error"] },
+        "duration_ms": { "type": ["integer", "null"], "minimum": 0 },
+        "error": { "$ref": "#/$defs/nullString" }
+      }
+    },
+    "privacy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["content_captured", "redactions", "detector_hits"],
+      "properties": {
+        "content_captured": { "type": "boolean" },
+        "redactions": { "type": "integer", "minimum": 0 },
+        "detector_hits": {
+          "type": ["array", "null"],
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["rule", "count"],
+            "properties": {
+              "rule": { "type": "string", "minLength": 1 },
+              "count": { "type": "integer", "minimum": 1 }
+            }
+          }
+        }
+      }
+    },
+    "content": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "prompt": { "type": "string" },
+        "tool_input": {}
+      }
+    },
+    "provider_data": { "type": ["object", "null"] }
+  },
+  "$defs": {
+    "nullString": { "type": ["string", "null"], "minLength": 1 }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "received_at": "2026-11-28T07:13:54.057446058Z",
+  "claude_version": "2.1.332",
+  "payload": {
+    "cwd": "/home/user/projects",
+    "duration_ms": 92,
+    "effort": {
+      "level": "medium"
+    },
+    "error": "Exit code 1\norem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor lorem ipsum d\nlor sit amet consectetur adipiscing elit sed do eiusmod\n\nempor lorem ipsum dolor sit amet consectetur adipiscing elit sed do ei\nsmod tempor lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod temp\nr lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmo\n tempor lorem ipsum dolor sit amet\nconsectetur adipiscing elit sed do eiusmod tempor lorem ipsum dolor sit amet consectetur adipiscing el\nt sed do eiusmod tempor lorem ipsum dolor sit amet conse\ntetur adipiscing elit sed \n\n eiusmod tempor lorem ipsum dolor sit amet consectetur adipiscing elit\nsed do eiusmod tempor\n\norem ipsum dolor si",
+    "hook_event_name": "PostToolUseFailure",
+    "is_interrupt": false,
+    "permission_mode": "auto",
+    "prompt_id": "0206f85a-68e9-4921-af39-29cb19c45ff1",
+    "scratchpad_dir": "/tmp/claude-1000/-home-user-projects/56630622-6b22-4cd3-8d1b-3c45b0ba2074/scratchpad",
+    "session_id": "56630622-6b22-4cd3-8d1b-3c45b0ba2074",
+    "tool_input": {
+      "command": "cd /home/user/projects/session-test && python3 -m unittest -v",
+      "description": "lorem ipsum dolor sit amet consec"
+    },
+    "tool_name": "Bash",
+    "tool_use_id": "toolu_01HMrNdhxBaMixCVjcF2YbY8",
+    "transcript_path": "/home/user/.claude/projects/-home-user-projects/56630622-6b22-4cd3-8d1b-3c45b0ba2074.jsonl"
+  }
+}

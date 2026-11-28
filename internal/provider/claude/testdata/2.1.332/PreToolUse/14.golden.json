@@ -1,0 +1,42 @@
+{
+  "spec": "agentpulse.event/v0",
+  "id": "evt_ow3d7vwfjw57mpca2fusxzccat",
+  "time": "2026-11-28T07:14:05.739Z",
+  "provider": {
+    "name": "claude_code",
+    "version": null
+  },
+  "session_id": "claude_code:56630622-6b22-4cd3-8d1b-3c45b0ba2074",
+  "project": null,
+  "kind": "tool.started",
+  "correlation": {
+    "prompt_id": "0206f85a-68e9-4921-af39-29cb19c45ff1",
+    "tool_use_id": "toolu_01BrzJQbWT8RRHqo2hXw1Zvc",
+    "agent_id": null,
+    "agent_type": null
+  },
+  "tool": {
+    "name": "Bash",
+    "category": "shell",
+    "target": "rm /home/user/session-test-deny-me.txt",
+    "mcp_server": null
+  },
+  "outcome": null,
+  "privacy": {
+    "content_captured": false,
+    "redactions": 0,
+    "detector_hits": []
+  },
+  "content": {
+    "tool_input": {
+      "command": "rm /home/user/session-test-deny-me.txt",
+      "description": "lorem ipsum dolor sit amet consecte"
+    }
+  },
+  "provider_data": {
+    "cwd": "/home/user/projects/session-test",
+    "hook_event_name": "PreToolUse",
+    "permission_mode": "auto",
+    "transcript_path": "/home/user/.claude/projects/-home-user-projects/56630622-6b22-4cd3-8d1b-3c45b0ba2074.jsonl"
+  }
+}

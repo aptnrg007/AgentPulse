@@ -1,0 +1,46 @@
+{
+  "spec": "agentpulse.event/v0",
+  "id": "evt_tjocwc2vqhence5awgxip2t7d4",
+  "time": "2026-11-28T07:57:20.406Z",
+  "provider": {
+    "name": "claude_code",
+    "version": null
+  },
+  "session_id": "claude_code:63b2f316-1c86-40cc-88ce-add3f4539138",
+  "project": null,
+  "kind": "tool.completed",
+  "correlation": {
+    "prompt_id": "8808cde8-4b49-4fca-b368-f34743cc689d",
+    "tool_use_id": "toolu_015RzKUJbhj5CRt4FaCeDLnC",
+    "agent_id": null,
+    "agent_type": null
+  },
+  "tool": {
+    "name": "Bash",
+    "category": "shell",
+    "target": "curl -sI https://example.com",
+    "mcp_server": null
+  },
+  "outcome": {
+    "status": "ok",
+    "duration_ms": 306,
+    "error": null
+  },
+  "privacy": {
+    "content_captured": false,
+    "redactions": 0,
+    "detector_hits": []
+  },
+  "content": {
+    "tool_input": {
+      "command": "curl -sI https://example.com",
+      "description": "lorem ipsum dolor sit amet consectetur "
+    }
+  },
+  "provider_data": {
+    "cwd": "/home/user/projects/session-test",
+    "hook_event_name": "PostToolUse",
+    "permission_mode": "default",
+    "transcript_path": "/home/user/.claude/projects/-home-user-projects-session-test/63b2f316-1c86-40cc-88ce-add3f4539138.jsonl"
+  }
+}

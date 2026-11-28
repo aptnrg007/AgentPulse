@@ -1,0 +1,22 @@
+{
+  "received_at": "2026-11-28T07:13:50.711989283Z",
+  "claude_version": "2.1.332",
+  "payload": {
+    "cwd": "/home/user/projects",
+    "effort": {
+      "level": "medium"
+    },
+    "hook_event_name": "PreToolUse",
+    "permission_mode": "auto",
+    "prompt_id": "0206f85a-68e9-4921-af39-29cb19c45ff1",
+    "scratchpad_dir": "/tmp/claude-1000/-home-user-projects/56630622-6b22-4cd3-8d1b-3c45b0ba2074/scratchpad",
+    "session_id": "56630622-6b22-4cd3-8d1b-3c45b0ba2074",
+    "tool_input": {
+      "content": "lorem ipsum dol\n\n sit amet consectetur adipiscing\n\n\nit sed do eiusmod tempor lorem ips\nm dolor sit amet consectetur\nadipiscing elit sed do eiusmod tempor lorem ipsum dolor s\n\n amet consectetur adipiscing elit sed do eiu\nmod tempor lorem ipsum dolor sit amet consectetur adipiscing\n\n\nit sed do eiusmod tempor l\nrem ipsum dolor sit\n",
+      "file_path": "/home/user/projects/session-test/test_cart.py"
+    },
+    "tool_name": "Write",
+    "tool_use_id": "toolu_01XbGhyX1xWCzRjqLNqNoePz",
+    "transcript_path": "/home/user/.claude/projects/-home-user-projects/56630622-6b22-4cd3-8d1b-3c45b0ba2074.jsonl"
+  }
+}
