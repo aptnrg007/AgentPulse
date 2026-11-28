@@ -231,3 +231,9 @@ One headless run (`claude -p --model haiku --settings <file>`), Claude Code
 
 Documented, not tested: Claude Code ignores the telemetry exporter variables in a
 repository's `.claude/settings.json` and `settings.local.json`.
+
+A second headless run, with a foreground Explore subagent, compared
+`/api/usage` with Claude Code's report: all four token totals differed by 0.00%
+(8 input, 1,211 output, 45,044 cache read, 29,814 cache write over 4 requests),
+and both cost estimates equalled the reported $0.00583094. Haiku only; the
+session again had no model in the sessions table.
