@@ -2,11 +2,11 @@
 
 Local-first observability, analytics, and security monitoring for AI coding assistants. Track usage, execution activity, costs, and security risks. Claude Code is the first provider.
 
-**Status:** pre-release. Sessions and tool activity are recorded and readable from the command line. Usage and cost tracking, the dashboard and security findings are not built yet; see [PLAN.md](PLAN.md). Linux and macOS only; so far tried on Linux (WSL2) with Claude Code 2.1.332.
+**Status:** pre-release. Sessions, tool activity, token usage and cost estimates are recorded and readable from the command line and a local dashboard. Security findings are not built yet; see [PLAN.md](PLAN.md). Linux and macOS only; so far tried on Linux (WSL2) with Claude Code 2.1.332.
 
 ## Quick start
 
-Requires Go (see `go.mod`; older installs fetch the right toolchain automatically).
+Requires Go (see `go.mod`; older installs fetch the right toolchain automatically) and Node.js with npm, to build the dashboard.
 
 ```sh
 make build                       # writes bin/agentpulse
@@ -20,6 +20,20 @@ Then use Claude Code as usual, and look at what was recorded:
 ```sh
 bin/agentpulse sessions list
 bin/agentpulse sessions show <id>     # a prefix of the ID is enough
+```
+
+## Dashboard and usage
+
+```sh
+bin/agentpulse install claude --usage   # export token usage to AgentPulse
+bin/agentpulse serve                    # prints the URL to open
+```
+
+Usage arrives only while `serve` is running, from sessions started after the install. Costs are shown as estimates, never as billing: Claude Code's own figure, and one priced from a table you can override in `~/.agentpulse/pricing.json`:
+
+```json
+{ "claude-example-1": { "input": 1, "output": 5, "cache_read": 0.1, "cache_write_5m": 1.25, "cache_write_1h": 2,
+  "source_url": "https://…", "effective_date": "2026-01-01" } }
 ```
 
 **Read [docs/privacy.md](docs/privacy.md) first.** By default, shell commands and file paths are stored. Secret redaction is pattern-based and misses some common forms.
@@ -68,6 +82,7 @@ Unknown keys are an error. If the file is broken, the hook falls back to the def
 
 ```sh
 make test    # go test -race ./...
+make web     # type-check and build the dashboard (part of make build)
 make lint    # needs staticcheck: go install honnef.co/go/tools/cmd/staticcheck@latest
 make e2e     # drives the real claude CLI and uses your account
 ```

@@ -9,7 +9,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"net"
 	"net/http"
@@ -104,10 +103,7 @@ func authenticate(port, token string, next http.Handler) http.Handler {
 func App(l net.Listener, token string, api *API) http.Handler {
 	mux := http.NewServeMux()
 	api.register(mux)
-	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-		_, _ = io.WriteString(w, "AgentPulse is running.\n")
-	})
+	mux.Handle("GET /", dashboard())
 	return localOnly(port(l), authenticate(port(l), token, mux))
 }
 

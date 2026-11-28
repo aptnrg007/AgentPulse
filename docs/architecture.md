@@ -7,8 +7,15 @@ Claude Code ──hook (JSON on stdin)──▶ agentpulse hook claude ──▶
                                        spool/*.jsonl ──── replay ─────┘
 ```
 
-Claude Code starts one short-lived `agentpulse hook claude` per event. It is the
-only writer. There is no daemon.
+Claude Code starts one short-lived `agentpulse hook claude` per event. Recording
+does not depend on anything else running.
+
+`agentpulse serve` is optional and long-running. SQLite is the only place it
+meets the hooks.
+
+```
+Claude Code ──telemetry (OTLP/HTTP)──▶ serve :4318 ──▶ SQLite ──▶ serve :7777 ──API, events──▶ dashboard
+```
 
 ## The hook
 
@@ -39,8 +46,18 @@ nothing. That makes replaying the spool safe.
 | `internal/provider/claude` | payload adapter, settings install and uninstall, fixtures |
 | `internal/store` | SQLite, migrations, queries, spool |
 | `internal/hook` | the hot path |
+| `internal/server` | `serve`: telemetry receiver, JSON API, event stream, embedded dashboard |
+| `internal/usage` | rollups, price table and estimates |
+| `web/` | the dashboard (React, built into `internal/server/dist`) |
 | `internal/cli` | commands people run |
 | `internal/golden` | golden files in tests |
+
+## serve
+
+It listens on 127.0.0.1 only. The dashboard and API need the token in the
+printed URL, and every request must name a loopback host. The telemetry
+receiver takes no token but refuses browser requests. The dashboard loads nothing
+from elsewhere, which its content security policy enforces.
 
 ## Storage notes
 

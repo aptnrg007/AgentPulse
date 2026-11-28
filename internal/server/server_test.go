@@ -116,7 +116,7 @@ func TestOpeningTheURLSetsACookie(t *testing.T) {
 		}
 		body, _ := io.ReadAll(res.Body)
 		res.Body.Close()
-		if res.StatusCode != 200 || res.Request.URL.RawQuery != "" || !strings.Contains(string(body), "running") {
+		if res.StatusCode != 200 || res.Request.URL.RawQuery != "" || !strings.Contains(string(body), "AgentPulse") {
 			t.Fatalf("%s: %d %s %q", url, res.StatusCode, res.Request.URL, body)
 		}
 		if res.Header.Get("Content-Security-Policy") == "" {
