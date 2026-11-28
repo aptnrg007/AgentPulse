@@ -1,0 +1,81 @@
+package cli
+
+import (
+	"fmt"
+	"log/slog"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"syscall"
+
+	"github.com/spf13/cobra"
+
+	"github.com/aptnrg007/AgentPulse/internal/server"
+)
+
+func serveCmd() *cobra.Command {
+	var port int
+	cmd := &cobra.Command{
+		Use:   "serve",
+		Short: "Serve the dashboard on 127.0.0.1",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
+			defer stop()
+
+			a, err := openApp(ctx)
+			if err != nil {
+				return err
+			}
+			defer a.db.Close()
+			log, closeLog, err := serveLogger(a.home, a.cfg.Log.Level)
+			if err != nil {
+				return err
+			}
+			defer closeLog()
+
+			out := cmd.OutOrStdout()
+			// Not fatal: serving what is stored still works.
+			switch replayed, err := a.db.ReplaySpool(ctx, a.home, 0); {
+			case err != nil:
+				log.Warn("spool replay failed", "error", err.Error())
+				fmt.Fprintln(cmd.ErrOrStderr(), "warning: spool replay failed:", err)
+			case replayed.Ingested+replayed.Rejected > 0:
+				fmt.Fprintf(out, "replayed %d spooled events, rejected %d\n", replayed.Ingested, replayed.Rejected)
+			}
+
+			listener, err := server.Listen(port)
+			if err != nil {
+				return err
+			}
+			token, err := server.NewToken()
+			if err != nil {
+				return err
+			}
+			if _, err := fmt.Fprintf(out, "AgentPulse is at %s\nPress Ctrl-C to stop.\n",
+				server.URL(listener, token)); err != nil {
+				return err
+			}
+			return server.Run(ctx, log, server.Endpoint{Listener: listener, Handler: server.App(listener, token)})
+		},
+	}
+	cmd.Flags().IntVar(&port, "port", 7777, "dashboard port, 0 for any free one")
+	return cmd
+}
+
+// serveLogger logs JSON to <home>/logs/serve.log.
+func serveLogger(home, level string) (*slog.Logger, func(), error) {
+	var lvl slog.Level
+	if err := lvl.UnmarshalText([]byte(level)); err != nil {
+		return nil, nil, fmt.Errorf("log level: %w", err)
+	}
+	dir := filepath.Join(home, "logs")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return nil, nil, fmt.Errorf("create log dir: %w", err)
+	}
+	f, err := os.OpenFile(filepath.Join(dir, "serve.log"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		return nil, nil, fmt.Errorf("open log: %w", err)
+	}
+	return slog.New(slog.NewJSONHandler(f, &slog.HandlerOptions{Level: lvl})), func() { _ = f.Close() }, nil
+}

@@ -6,7 +6,7 @@ The first target is narrower: **M1 is done when `agentpulse install claude` foll
 
 Rules: one task at a time, tick it when its acceptance criteria pass, and **stop for review at the end of each milestone** (see CLAUDE.md).
 
-Status: M1 tasks done, awaiting milestone review. M0 recording gaps are still open (see docs/claude-integration.md).
+Status: M2 in progress (2.7 deferred to the M2 review). M0 recording gaps are still open (see docs/claude-integration.md).
 
 ---
 
@@ -178,7 +178,7 @@ Counters are incremented only when the event insert actually inserted a row (che
 
 ## M2 — `serve`, usage and dashboard (detailed at the M1 review)
 
-- [ ] 2.1 `agentpulse serve [--port 7777]`: 127.0.0.1 only, random access token printed as a URL, graceful shutdown, spool replay on start.
+- [x] 2.1 `agentpulse serve [--port 7777]`: 127.0.0.1 only, random access token printed as a URL, graceful shutdown, spool replay on start.
 - [ ] 2.2 OTLP/HTTP receiver on 127.0.0.1:4318 (`/v1/logs`, `/v1/metrics`, protobuf): map `claude_code.api_request` into the `api_requests` table (migration 0002, keyed by `request_id`) and `claude_code.tool_decision` into `permission.decided` events. Ignore everything else. The event name is in the `event.name` attribute, not the record's `event_name`, and numbers may arrive as strings. A `reject` decision, the only signal for a manual denial, is still unobserved.
 - [ ] 2.3 `install claude --usage` writes the OTel env vars into settings `env` (same surgical editing rules); uninstall removes only those keys. Say that running sessions need a restart before usage is collected.
 - [ ] 2.4 `internal/usage`: daily and weekly rollups by model, project and session. Embedded `pricing.json` (per-model input, output, cache-read and cache-write $/MTok, `source_url`, `effective_date`) with a user override at `$AGENTPULSE_HOME/pricing.json`. Two figures, both labelled: "Claude Code-reported estimate" (sum of `cost_usd`) and "pricing-table estimate". Show coverage: sessions with versus without usage data.
