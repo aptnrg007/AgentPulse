@@ -6,7 +6,7 @@ The first target is narrower: **M1 is done when `agentpulse install claude` foll
 
 Rules: one task at a time, tick it when its acceptance criteria pass, and **stop for review at the end of each milestone** (see CLAUDE.md).
 
-Status: M0 tasks done, awaiting review. Gaps and proposed edits are in docs/claude-integration.md.
+Status: M1 in progress. M0 recording gaps are still open (see docs/claude-integration.md).
 
 ---
 
@@ -136,7 +136,7 @@ Counters are incremented only when the event insert actually inserted a row (che
 
 ### Tasks
 
-- [ ] **1.1 Config and paths.** `internal/config`: resolve `AGENTPULSE_HOME`, load `config.toml` with defaults, reject unknown keys. Initial keys: `[capture] prompts = false, tool_inputs = false`, `[hook] deadline_ms = 250, max_stdin_bytes = 4194304, scan_response_bytes = 262144`, `[sessions] idle_timeout = "2h"`, `[log] level = "info"`. CLI: `agentpulse version`, `agentpulse config show`, `agentpulse config path`.
+- [x] **1.1 Config and paths.** `internal/config`: resolve `AGENTPULSE_HOME`, load `config.toml` with defaults, reject unknown keys. Initial keys: `[capture] prompts = false, tool_inputs = false`, `[hook] deadline_ms = 250, max_stdin_bytes = 4194304, scan_response_bytes = 262144`, `[sessions] idle_timeout = "2h"`, `[log] level = "info"`. CLI: `agentpulse version`, `agentpulse config show`, `agentpulse config path`.
   - AC: table tests for defaults, overrides, unknown key error, and a bad duration error.
 - [ ] **1.2 Event package.** Types, kind and category constants, ID derivation, `Validate()`, and `docs/event-schema.md` + `internal/event/schema.json` (JSON Schema 2020-12).
   - AC: round-trip test. ID derivation is deterministic. Every fixture-derived envelope validates against schema.json (pick a small validator library or a hand-written check; ask before adding a dependency).

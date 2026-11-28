@@ -19,13 +19,18 @@ func TestRunExitCodes(t *testing.T) {
 		{"record garbage", []string{"hook", "record"}, "\x00\xff{{{", 0},
 		{"unknown hook", []string{"hook", "nope"}, "", 0},
 		{"bare hook", []string{"hook"}, "", 0},
-		{"no args", nil, "", 2},
+		{"no args prints help", []string{}, "", 0},
+		{"unknown command", []string{"nope"}, "", 1},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Setenv("AGENTPULSE_HOME", t.TempDir())
-			if got := run(tt.args, strings.NewReader(tt.stdin), io.Discard); got != tt.want {
+			var out strings.Builder
+			if got := run(t.Context(), tt.args, strings.NewReader(tt.stdin), &out, io.Discard); got != tt.want {
 				t.Errorf("exit = %d, want %d", got, tt.want)
+			}
+			if len(tt.args) > 0 && tt.args[0] == "hook" && out.Len() != 0 {
+				t.Errorf("hook wrote to stdout: %q", out.String())
 			}
 		})
 	}
@@ -37,7 +42,7 @@ func TestRunExitsZeroWhenHomeIsUnwritable(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("AGENTPULSE_HOME", file)
-	if got := run([]string{"hook", "record"}, strings.NewReader("{}"), io.Discard); got != 0 {
+	if got := run(t.Context(), []string{"hook", "record"}, strings.NewReader("{}"), io.Discard, io.Discard); got != 0 {
 		t.Errorf("exit = %d, want 0", got)
 	}
 }

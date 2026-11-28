@@ -16,6 +16,8 @@ import (
 	"regexp"
 	"strconv"
 	"time"
+
+	"github.com/aptnrg007/AgentPulse/internal/config"
 )
 
 const (
@@ -44,7 +46,7 @@ type recording struct {
 //
 // The recording is NOT redacted. It exists only to collect fixtures for M0.
 func RunRecord(stdin io.Reader) {
-	home, err := dataDir()
+	home, err := config.Home()
 	if err != nil {
 		return // nowhere to write or log
 	}
@@ -176,17 +178,6 @@ func claudeVersion(getenv func(string) string) *string {
 		return &v
 	}
 	return nil
-}
-
-func dataDir() (string, error) {
-	if dir := os.Getenv("AGENTPULSE_HOME"); dir != "" {
-		return dir, nil
-	}
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return "", fmt.Errorf("find home dir: %w", err)
-	}
-	return filepath.Join(home, ".agentpulse"), nil
 }
 
 // logError appends to <home>/logs/hook.log. The error must not carry payload data.

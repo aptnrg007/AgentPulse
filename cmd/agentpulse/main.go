@@ -2,18 +2,19 @@
 package main
 
 import (
-	"fmt"
+	"context"
 	"io"
 	"os"
 
+	"github.com/aptnrg007/AgentPulse/internal/cli"
 	"github.com/aptnrg007/AgentPulse/internal/hook"
 )
 
 func main() {
-	os.Exit(run(os.Args[1:], os.Stdin, os.Stderr))
+	os.Exit(run(context.Background(), os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 }
 
-func run(args []string, stdin io.Reader, stderr io.Writer) int {
+func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	// Everything under `hook` exits 0, even when misconfigured: a non-zero
 	// exit would interfere with Claude Code.
 	if len(args) > 0 && args[0] == "hook" {
@@ -22,6 +23,12 @@ func run(args []string, stdin io.Reader, stderr io.Writer) int {
 		}
 		return 0
 	}
-	fmt.Fprintln(stderr, "usage: agentpulse hook record")
-	return 2
+	cmd := cli.New()
+	cmd.SetArgs(args)
+	cmd.SetOut(stdout)
+	cmd.SetErr(stderr)
+	if err := cmd.ExecuteContext(ctx); err != nil {
+		return 1 // cobra has already printed it
+	}
+	return 0
 }
