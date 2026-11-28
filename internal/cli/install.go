@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -37,18 +38,42 @@ func projectSettings() (string, error) {
 }
 
 func installCmd() *cobra.Command {
-	return providerCmd("install", "Register AgentPulse's hooks", func(path string) (claude.Change, error) {
+	var withUsage bool
+	cmd := providerCmd("install", "Register AgentPulse's hooks", func(path string) (claude.Change, error) {
 		binary, err := executable()
 		if err != nil {
 			return claude.Change{}, err
 		}
-		return claude.PlanInstall(path, binary)
-	}, "installed hooks in", "already installed in")
+		endpoint := ""
+		if withUsage {
+			endpoint = claude.DefaultLogsEndpoint
+		}
+		return claude.PlanInstall(path, binary, endpoint)
+	}, "installed in", "already installed in")
+
+	claudeCmd := cmd.Commands()[0]
+	claudeCmd.Flags().BoolVar(&withUsage, "usage", false, "also export token usage to `agentpulse serve`")
+	run := claudeCmd.RunE
+	claudeCmd.RunE = func(c *cobra.Command, args []string) error {
+		if withUsage && c.Flags().Changed("project") {
+			return errors.New("--usage needs the user settings: Claude Code ignores telemetry exporter variables in project files")
+		}
+		if err := run(c, args); err != nil {
+			return err
+		}
+		if withUsage {
+			_, err := fmt.Fprintln(c.OutOrStdout(), "Usage is recorded only while `agentpulse serve` runs. "+
+				"Restart running Claude Code sessions to start sending it.")
+			return err
+		}
+		return nil
+	}
+	return cmd
 }
 
 func uninstallCmd() *cobra.Command {
 	return providerCmd("uninstall", "Remove AgentPulse's hooks", claude.PlanUninstall,
-		"removed hooks from", "nothing to remove from")
+		"removed from", "nothing to remove from")
 }
 
 // providerCmd builds `<verb> claude [--project] [--dry-run]`.

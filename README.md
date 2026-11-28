@@ -29,6 +29,8 @@ bin/agentpulse sessions show <id>     # a prefix of the ID is enough
 | Command | What it does |
 | --- | --- |
 | `install claude [--project] [--dry-run]` | Register the hooks, in user settings or `./.claude/settings.local.json` |
+| `install claude --usage` | Also export token usage to `serve` (user settings only; restart running sessions) |
+| `serve [--port 7777] [--otlp-port 4318]` | Dashboard and telemetry receiver on 127.0.0.1 |
 | `uninstall claude [--project] [--dry-run]` | Remove only AgentPulse's hooks |
 | `sessions list [--project] [--since 7d] [--limit 20] [--json]` | Sessions, most recent first |
 | `sessions show <id> [--json]` | One session and its timeline |

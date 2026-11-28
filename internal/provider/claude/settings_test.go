@@ -77,7 +77,7 @@ func TestInstallAndUninstall(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			path, original := settingsFile(t, name)
 
-			c, err := PlanInstall(path, binary)
+			c, err := PlanInstall(path, binary, "")
 			apply(t, c, err)
 			assertInstalled(t, path)
 			installed, err := os.ReadFile(path)
@@ -86,7 +86,7 @@ func TestInstallAndUninstall(t *testing.T) {
 			}
 			golden.Assert(t, filepath.Join("testdata", "settings", name+".golden"), installed)
 
-			again, err := PlanInstall(path, binary)
+			again, err := PlanInstall(path, binary, "")
 			if err != nil || !again.Empty() {
 				t.Errorf("second install is not a no-op: %v\n%s", err, again.After)
 			}
@@ -139,7 +139,7 @@ func TestUninstallDropsContainersThatWereAlreadyEmpty(t *testing.T) {
 
 func TestInstallKeepsUserSettingsOnOwnedHandlers(t *testing.T) {
 	path, _ := settingsFile(t, "old_agentpulse")
-	c, err := PlanInstall(path, binary)
+	c, err := PlanInstall(path, binary, "")
 	apply(t, c, err)
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -153,7 +153,7 @@ func TestInstallKeepsUserSettingsOnOwnedHandlers(t *testing.T) {
 
 func TestUninstallKeepsWhatTheUserAddedAfterwards(t *testing.T) {
 	path, _ := settingsFile(t, "missing")
-	c, err := PlanInstall(path, binary)
+	c, err := PlanInstall(path, binary, "")
 	apply(t, c, err)
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -194,7 +194,7 @@ func TestRefusals(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if _, err := PlanInstall(path, binary); err == nil {
+			if _, err := PlanInstall(path, binary, ""); err == nil {
 				t.Error("install accepted it")
 			}
 			if _, err := PlanUninstall(path); err == nil {
@@ -205,14 +205,14 @@ func TestRefusals(t *testing.T) {
 			}
 		})
 	}
-	if _, err := PlanInstall(filepath.Join(t.TempDir(), "s.json"), "/tmp/other-name"); err == nil {
+	if _, err := PlanInstall(filepath.Join(t.TempDir(), "s.json"), "/tmp/other-name", ""); err == nil {
 		t.Error("accepted a binary that uninstall would not recognise")
 	}
 }
 
 func TestApplyRefusesAChangedFile(t *testing.T) {
 	path, _ := settingsFile(t, "user_hooks")
-	c, err := PlanInstall(path, binary)
+	c, err := PlanInstall(path, binary, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -236,7 +236,7 @@ func TestBackups(t *testing.T) {
 	path, original := settingsFile(t, "user_hooks")
 	var first string
 	for range 4 {
-		c, err := PlanInstall(path, binary)
+		c, err := PlanInstall(path, binary, "")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -268,7 +268,7 @@ func TestSymlinkedSettingsStayALink(t *testing.T) {
 	if err := os.Symlink(target, link); err != nil {
 		t.Fatal(err)
 	}
-	c, err := PlanInstall(link, binary)
+	c, err := PlanInstall(link, binary, "")
 	apply(t, c, err)
 	info, err := os.Lstat(link)
 	if err != nil || info.Mode()&fs.ModeSymlink == 0 {
