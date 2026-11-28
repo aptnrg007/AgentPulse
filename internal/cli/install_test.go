@@ -67,15 +67,19 @@ func TestInstallCommands(t *testing.T) {
 				}
 			}
 
+			database := filepath.Join(os.Getenv("AGENTPULSE_HOME"), "agentpulse.db")
 			diff := execute(t, args("install", "--dry-run")...)
 			expect(diff, "+++ ")
 			expect(diff, `"/opt/bin/agentpulse"`)
-			if exists(target) {
-				t.Fatal("dry run wrote the file")
+			if exists(target) || exists(database) {
+				t.Fatal("dry run wrote a file")
 			}
 			expect(execute(t, args("install")...), "installed in "+target)
 			if !exists(target) {
 				t.Fatalf("%s was not written", target)
+			}
+			if !exists(database) {
+				t.Error("install did not create the database")
 			}
 			expect(execute(t, args("install")...), "already installed in")
 			expect(execute(t, args("uninstall", "--dry-run")...), "would delete")

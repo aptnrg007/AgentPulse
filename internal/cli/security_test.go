@@ -46,10 +46,10 @@ func seedUnscanned(t *testing.T) {
 
 func TestSecurityCommands(t *testing.T) {
 	sandbox(t)
-	oldNow, oldZone := now, time.Local
-	t.Cleanup(func() { now, time.Local = oldNow, oldZone })
+	oldNow, oldZone := now, zone
+	t.Cleanup(func() { now, zone = oldNow, oldZone })
 	now = func() time.Time { return seedStart.Add(time.Hour) }
-	time.Local = time.UTC
+	zone = time.UTC
 	seedUnscanned(t)
 
 	if got := execute(t, "security", "findings", "list"); got != "no findings\n" {

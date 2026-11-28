@@ -2,7 +2,9 @@
 
 Local-first observability, analytics, and security monitoring for AI coding assistants. Track usage, execution activity, costs, and security risks. Claude Code is the first provider.
 
-**Status:** pre-release. Sessions, tool activity, token usage, cost estimates and security findings are recorded and readable from the command line and a local dashboard. Findings are pattern matches, not protection: nothing is blocked; see [PLAN.md](PLAN.md). Linux and macOS only; so far tried on Linux (WSL2) with Claude Code 2.1.332.
+**Status:** v0.1.0 is being prepared. Sessions, tool activity, token usage, cost estimates and security findings are recorded locally and readable from the command line and a dashboard. Findings are pattern matches, not protection: nothing is blocked. Used with Claude Code 2.1.332 on Linux (WSL2); on macOS only the automated tests have run so far.
+
+[Install](docs/install.md) · [Privacy](docs/privacy.md) · [Security](docs/security.md) · [Architecture](docs/architecture.md) · [Examples](examples/)
 
 ## Quick start
 
@@ -49,6 +51,8 @@ Usage arrives only while `serve` is running, from sessions started after the ins
 | `sessions list [--project] [--since 7d] [--limit 20] [--json]` | Sessions, most recent first |
 | `sessions show <id> [--json]` | One session and its timeline |
 | `sessions export <id> [-o file]` | A session's events as JSON Lines |
+| `sessions delete <id>` | Delete one session |
+| `data clear`, `data vacuum` | Delete everything recorded; erase deleted data from the database |
 | `events list [--session] [--kind] [--since] [--limit] [--json]` | Raw events |
 | `status` | Store anything waiting in the spool and summarize |
 | `doctor` | Check that recording works, with a fix for each problem |
@@ -86,6 +90,9 @@ scan_response_bytes = 262144
 [sessions]
 idle_timeout = "2h"   # an unfinished session this quiet is shown as abandoned
 
+[retention]
+days = 90             # sessions are deleted this long after their last event; 0 keeps all
+
 [log]
 level = "info"
 ```
@@ -98,6 +105,7 @@ Unknown keys are an error. If the file is broken, the hook falls back to the def
 make test    # go test -race ./...
 make web     # type-check and build the dashboard (part of make build)
 make lint    # needs staticcheck: go install honnef.co/go/tools/cmd/staticcheck@latest
+make perf    # the speed targets: hook p99 < 50 ms, 256 KB scanned in < 5 ms
 make e2e     # drives the real claude CLI and uses your account
 ```
 

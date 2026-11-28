@@ -61,6 +61,16 @@ func installCmd() *cobra.Command {
 		if err := run(c, args); err != nil {
 			return err
 		}
+		if dryRun, err := c.Flags().GetBool("dry-run"); err != nil || dryRun {
+			return err
+		}
+		// Create or upgrade the database now: a hook has too little time for
+		// it on a slow machine.
+		if a, err := openApp(c.Context()); err != nil {
+			fmt.Fprintln(c.ErrOrStderr(), "warning: the database is not ready:", err)
+		} else if err := a.db.Close(); err != nil {
+			return fmt.Errorf("close database: %w", err)
+		}
 		if withUsage {
 			_, err := fmt.Fprintln(c.OutOrStdout(), "Usage is recorded only while `agentpulse serve` runs. "+
 				"Restart running Claude Code sessions to start sending it.")

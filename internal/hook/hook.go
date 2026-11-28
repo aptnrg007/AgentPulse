@@ -95,8 +95,8 @@ func Run(ctx context.Context, stdin io.Reader) {
 		return
 	}
 	if h.stored.Load() {
-		// The deadline or a failure hit the replay, which will run again.
-		logger.Warn("spool replay did not finish", "error", err.Error())
+		// The deadline or a failure hit the upkeep, which will run again.
+		logger.Warn("event stored; upkeep did not finish", "error", err.Error())
 		return
 	}
 	select {
@@ -150,6 +150,26 @@ func (h *handler) process(ctx context.Context, stdin io.Reader, ready chan<- eve
 	result, err := db.ReplaySpool(ctx, h.home, 1)
 	if result.Rejected > 0 {
 		h.log.Error("spool lines could not be stored", "count", result.Rejected)
+	}
+	if err != nil {
+		return err
+	}
+	return h.prune(ctx, db)
+}
+
+// prune applies the retention setting, at most once a day, if time remains.
+func (h *handler) prune(ctx context.Context, db *store.Store) error {
+	days := h.cfg.Retention.Days
+	if days == 0 || time.Until(h.deadline) < replayMinimum {
+		return nil
+	}
+	now := time.Now()
+	deleted, err := db.PruneIfDue(ctx, now, now.AddDate(0, 0, -days))
+	if deleted.Sessions > 0 {
+		h.log.Info("pruned old sessions", "sessions", deleted.Sessions, "events", deleted.Events)
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return nil // the next hook carries on
 	}
 	return err
 }

@@ -68,6 +68,18 @@ func logged(t *testing.T, home string) string {
 	return string(data)
 }
 
+func replay(t *testing.T, home string) {
+	t.Helper()
+	db, err := store.Open(context.Background(), filepath.Join(home, store.DBFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := db.ReplaySpool(context.Background(), home, 0); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func run(payload string) { Run(context.Background(), strings.NewReader(payload)) }
 
 const stop = `{"session_id":"s1","hook_event_name":"Stop","prompt_id":"p1","cwd":"/w"}`
@@ -166,6 +178,11 @@ func TestRunRecoversFromPanics(t *testing.T) {
 func TestRunBrokenConfigStillRecordsAndCapturesNothing(t *testing.T) {
 	home := newHome(t, "[capture]\nprompts = true\nnonsense = 1\n")
 	run(`{"session_id":"s1","hook_event_name":"UserPromptSubmit","prompt_id":"p","prompt":"TOPSECRET"}`)
+	// The default deadline applies here, and a slow machine may spool instead.
+	if s := spooled(t, home); strings.Contains(s, "TOPSECRET") {
+		t.Errorf("content spooled: %s", s)
+	}
+	replay(t, home)
 	got := events(t, home)
 	if len(got) != 1 || got[0].Content != nil {
 		t.Errorf("events = %+v", got)
@@ -216,6 +233,35 @@ func TestTailWriter(t *testing.T) {
 		}
 		if string(w.buf) != long[len(long)-tailBytes:] {
 			t.Errorf("chunk %d: wrong tail of length %d", chunk, len(w.buf))
+		}
+	}
+}
+
+func TestRunPrunesAccordingToRetention(t *testing.T) {
+	for config, want := range map[string]int{
+		"[hook]\ndeadline_ms = 5000\n":                          1, // 90 days by default
+		"[hook]\ndeadline_ms = 5000\n[retention]\ndays = 0\n":   2,
+		"[hook]\ndeadline_ms = 5000\n[retention]\ndays = 400\n": 2,
+	} {
+		home := newHome(t, config)
+		db, err := store.Open(context.Background(), filepath.Join(home, store.DBFile))
+		if err != nil {
+			t.Fatal(err)
+		}
+		old, err := normalize([]byte(`{"session_id":"old","hook_event_name":"Stop"}`), time.Now().AddDate(0, 0, -100))
+		if err != nil {
+			t.Fatal(err)
+		}
+		old.Privacy.DetectorHits, old.Output = []event.DetectorHit{}, nil
+		if err := db.Ingest(context.Background(), old); err != nil {
+			t.Fatal(err)
+		}
+		if err := db.Close(); err != nil {
+			t.Fatal(err)
+		}
+		run(stop)
+		if got := events(t, home); len(got) != want {
+			t.Errorf("%q: %d events, want %d; log %s", config, len(got), want, logged(t, home))
 		}
 	}
 }

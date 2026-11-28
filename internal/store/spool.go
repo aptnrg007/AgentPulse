@@ -60,7 +60,7 @@ func AppendSpool(home string, e event.Envelope) error {
 	}
 
 	for {
-		f, err := lockFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND)
+		f, err := lockFile(path, os.O_CREATE|os.O_RDWR|os.O_APPEND)
 		if errors.Is(err, errRemoved) || errors.Is(err, errLocked) {
 			// Being replayed. Never wait: the caller has a deadline.
 			path = fresh()
@@ -69,12 +69,36 @@ func AppendSpool(home string, e event.Envelope) error {
 		if err != nil {
 			return err
 		}
-		_, werr := f.Write(append(line, '\n'))
-		if err := errors.Join(werr, f.Close()); err != nil {
+		if err := errors.Join(appendLine(f, line), f.Close()); err != nil {
 			return fmt.Errorf("write spool: %w", err)
 		}
 		return nil
 	}
+}
+
+// appendLine adds one line to a locked spool file. A line that was cut short,
+// by a crash or a full disk, must not swallow the next one.
+func appendLine(f *os.File, line []byte) error {
+	info, err := f.Stat()
+	if err != nil {
+		return fmt.Errorf("stat: %w", err)
+	}
+	size := info.Size()
+	data := append(line, '\n')
+	if size > 0 {
+		last := make([]byte, 1)
+		if _, err := f.ReadAt(last, size-1); err != nil {
+			return fmt.Errorf("read: %w", err)
+		}
+		if last[0] != '\n' {
+			data = append([]byte{'\n'}, data...)
+		}
+	}
+	if _, err := f.Write(data); err != nil {
+		// Take back whatever part was written.
+		return errors.Join(err, f.Truncate(size))
+	}
+	return nil
 }
 
 // SpoolFiles lists the spool files, oldest first.

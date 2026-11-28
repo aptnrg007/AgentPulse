@@ -299,3 +299,20 @@ change and the uncommitted one separately, and listed the untracked file by name
 Claude combined `git add`, `git commit` and `git push --force origin main` into
 one command, and the force push inside it was found, with outcome `ran`. The
 planted token appeared in no file under the data directory.
+
+## M5: CI measurements
+
+GitHub-hosted shared runners, 2026-11-28 (`make perf`).
+
+| Runner | Hook p50 / p99 (500 runs) | Scan of 256 KB |
+| --- | --- | --- |
+| ubuntu-latest | 5.4 / 6.3 ms | 6.2 ms |
+| macos-latest | 12.1 / 19.5 ms | 6.6 ms |
+
+The hook meets its 50 ms target on both. The scan is over its 5 ms target on
+both runners (about 4 ms on the development machine); CI fails only above 20 ms.
+
+On macOS only the automated tests have run. AgentPulse has not been used with
+Claude Code there. A file size limit does not stop an append on that runner, so
+the simulated full disk test is skipped on macOS.
+

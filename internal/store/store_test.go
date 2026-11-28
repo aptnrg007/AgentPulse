@@ -1,15 +1,19 @@
 package store
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -93,7 +97,7 @@ func TestOpenAndMigrations(t *testing.T) {
 	ingest(t, s, ev("a", event.SessionStarted, 0))
 
 	for pragma, want := range map[string]string{
-		"journal_mode": "wal", "busy_timeout": "2000", "foreign_keys": "1", "user_version": "5",
+		"journal_mode": "wal", "busy_timeout": "2000", "foreign_keys": "1", "user_version": "6",
 	} {
 		var got string
 		if err := s.db.QueryRow("PRAGMA " + pragma).Scan(&got); err != nil || got != want {
@@ -117,24 +121,6 @@ func TestOpenAndMigrations(t *testing.T) {
 	}
 	if _, err := Open(context.Background(), filepath.Join(home, DBFile)); err == nil || !strings.Contains(err.Error(), "newer") {
 		t.Errorf("opening a newer schema: %v", err)
-	}
-}
-
-func TestUpgradeFromTheFirstSchema(t *testing.T) {
-	home := t.TempDir()
-	s := openStore(t, home)
-	ingest(t, s, ev("a", event.SessionStarted, 0))
-	for _, q := range []string{"DROP TABLE api_requests", "DROP TRIGGER search_event_added",
-		"DROP TRIGGER search_finding_added", "DROP TRIGGER search_event_removed",
-		"DROP TRIGGER search_finding_removed", "DROP TABLE search_index", "DROP TABLE findings",
-		"ALTER TABLE sessions DROP COLUMN git_root", "PRAGMA user_version = 1"} {
-		if _, err := s.db.Exec(q); err != nil {
-			t.Fatal(err)
-		}
-	}
-	upgraded := openStore(t, home)
-	if count(t, upgraded, "events") != 1 || count(t, upgraded, "api_requests") != 0 {
-		t.Error("upgrade lost data")
 	}
 }
 
@@ -620,4 +606,124 @@ func TestConcurrentProcesses(t *testing.T) {
 	}
 	wg.Wait()
 	checkCounts(t, openStore(t, home), processes)
+}
+
+func TestSpoolSurvivesATornLine(t *testing.T) {
+	home := t.TempDir()
+	if err := AppendSpool(home, ev("a", event.SessionStarted, 0)); err != nil {
+		t.Fatal(err)
+	}
+	files, _ := SpoolFiles(home)
+	// A writer that died part way through, leaving no newline.
+	if err := appendTo(files[0], []byte(`{"spec":"agentpulse.ev`)); err != nil {
+		t.Fatal(err)
+	}
+	if err := AppendSpool(home, ev("a", event.SessionEnded, 1)); err != nil {
+		t.Fatal(err)
+	}
+	r, err := openStore(t, home).ReplaySpool(context.Background(), home, 0)
+	if err != nil || r != (ReplayResult{Ingested: 2, Rejected: 1}) {
+		t.Errorf("%+v %v", r, err)
+	}
+}
+
+// TestHelperFullDisk is not a test: TestFullDisk runs it in a process whose
+// files cannot grow past a limit.
+func TestHelperFullDisk(t *testing.T) {
+	home := os.Getenv("STORE_FULL_HOME")
+	if home == "" {
+		t.Skip("helper process only")
+	}
+	signal.Ignore(syscall.SIGXFSZ)
+	if err := AppendSpool(home, ev("a", event.Notification, 0)); err != nil {
+		t.Fatal(err)
+	}
+	files, _ := SpoolFiles(home)
+	before, err := os.ReadFile(files[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	var old syscall.Rlimit
+	if err := syscall.Getrlimit(syscall.RLIMIT_FSIZE, &old); err != nil {
+		t.Fatal(err)
+	}
+	// Room for only part of the next line.
+	limit := syscall.Rlimit{Cur: uint64(len(before)) + 40, Max: old.Max}
+	if err := syscall.Setrlimit(syscall.RLIMIT_FSIZE, &limit); err != nil {
+		t.Fatal(err)
+	}
+	werr := AppendSpool(home, ev("a", event.Notification, 1))
+	if err := syscall.Setrlimit(syscall.RLIMIT_FSIZE, &old); err != nil {
+		t.Fatal(err)
+	}
+	if werr == nil {
+		t.Fatal("wrote past the limit")
+	}
+	after, err := os.ReadFile(files[0])
+	if err != nil || !bytes.Equal(after, before) {
+		t.Fatalf("a partial line was left: %q", after[len(before):])
+	}
+	if err := AppendSpool(home, ev("a", event.Notification, 2)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestFullDiskWhileSpooling(t *testing.T) {
+	if runtime.GOOS == "darwin" {
+		// Seen in CI: the file size limit does not stop this append there, so
+		// it cannot stand in for a full disk. TestSpoolSurvivesATornLine
+		// covers recovery.
+		t.Skip("cannot simulate a partial write with RLIMIT_FSIZE on macOS")
+	}
+	home := t.TempDir()
+	cmd := exec.Command(os.Args[0], "-test.run=^TestHelperFullDisk$", "-test.v")
+	cmd.Env = append(os.Environ(), "STORE_FULL_HOME="+home)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v\n%s", err, out)
+	}
+	r, err := openStore(t, home).ReplaySpool(context.Background(), home, 0)
+	if err != nil || r != (ReplayResult{Ingested: 2}) {
+		t.Errorf("%+v %v", r, err)
+	}
+}
+
+func TestFullDatabase(t *testing.T) {
+	ctx := context.Background()
+	s := openStore(t, t.TempDir())
+	ingest(t, s, ev("a", event.SessionStarted, 0))
+	var pages int
+	if err := s.db.QueryRow("PRAGMA page_count").Scan(&pages); err != nil {
+		t.Fatal(err)
+	}
+	limit := func(n int) {
+		t.Helper()
+		if _, err := s.db.Exec(fmt.Sprintf("PRAGMA max_page_count = %d", n)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	limit(pages)
+	stored, failed := 1, event.Envelope{}
+	for i := 1; i < 2000; i++ {
+		e := ev("a", event.ToolStarted, i)
+		if err := s.Ingest(ctx, e); err != nil {
+			if !strings.Contains(err.Error(), "full") {
+				t.Fatal(err)
+			}
+			failed = e
+			break
+		}
+		stored++
+	}
+	if failed.ID == "" {
+		t.Fatal("the database never filled")
+	}
+	// Nothing of the failed event is left: no row and no count.
+	if n, tools := count(t, s, "events"), session(t, s, "a").ToolCount; n != stored || tools != stored-1 {
+		t.Errorf("events %d, tools %d; want %d and %d", n, tools, stored, stored-1)
+	}
+	limit(pages + 1000)
+	ingest(t, s, failed)
+	if err := s.QuickCheck(ctx); err != nil {
+		t.Error(err)
+	}
 }

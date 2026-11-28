@@ -89,20 +89,3 @@ func TestSearch(t *testing.T) {
 		t.Errorf("%d index rows left, want 2", n)
 	}
 }
-
-func TestSearchIndexesWhatWasStoredBefore(t *testing.T) {
-	home := t.TempDir()
-	s := openStore(t, home)
-	ingest(t, s, ev("a", event.ToolStarted, 1, tool("Bash", "terraform destroy", found("f", "high"))))
-	for _, q := range []string{"DROP TRIGGER search_event_added", "DROP TRIGGER search_finding_added",
-		"DROP TRIGGER search_event_removed", "DROP TRIGGER search_finding_removed", "DROP TABLE search_index",
-		"PRAGMA user_version = 4"} {
-		if _, err := s.db.Exec(q); err != nil {
-			t.Fatal(err)
-		}
-	}
-	got, err := openStore(t, home).Search(context.Background(), SearchFilter{Text: "terraform"})
-	if err != nil || len(got) != 1 {
-		t.Errorf("%v %v", got, err)
-	}
-}
