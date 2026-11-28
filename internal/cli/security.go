@@ -166,11 +166,11 @@ func findingsListCmd() *cobra.Command {
 				_, err = fmt.Fprintln(out, "no findings")
 				return err
 			}
-			rows := [][]string{{"ID", "SEVERITY", "TIME", "SESSION", "RULE", "STATUS", "EVIDENCE"}}
+			rows := [][]string{{"ID", "SEVERITY", "TIME", "SESSION", "RULE", "OUTCOME", "STATUS", "EVIDENCE"}}
 			for _, f := range findings {
 				rows = append(rows, []string{
 					printable(f.ID, 0)[:min(shortFinding, len(f.ID))], f.Severity, timestamp(f.Time),
-					shortID(f.SessionID), printable(f.Rule, 40), f.Status, printable(f.Evidence, 80),
+					shortID(f.SessionID), printable(f.Rule, 40), orDash(f.Outcome), f.Status, printable(f.Evidence, 80),
 				})
 			}
 			return table(out, rows)

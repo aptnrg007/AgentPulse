@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
@@ -236,6 +237,52 @@ func TestSearchAPI(t *testing.T) {
 		if code := get(path, &errorResponse{}); code != want {
 			t.Errorf("%s: %d, want %d", path, code, want)
 		}
+	}
+}
+
+func TestExportAndTimelineFindings(t *testing.T) {
+	db, get, base := apiServer(t)
+	e, err := claude.Normalize([]byte(`{"session_id":"x/../\"y","hook_event_name":"PreToolUse","tool_name":"Bash",
+		"tool_use_id":"f","tool_input":{"command":"x"}}`), seedTime)
+	if err != nil {
+		t.Fatal(err)
+	}
+	privacy.Apply(&e, privacy.Policy{})
+	e.Findings = []event.Finding{{Fingerprint: "f1", Rule: "r", Category: "secret", Severity: "high", Source: "secret", Evidence: "e"}}
+	if err := db.Ingest(context.Background(), e); err != nil {
+		t.Fatal(err)
+	}
+	var timeline eventsResponse
+	get("/api/sessions/aaa/events", &timeline)
+	if timeline.Findings == nil || len(timeline.Findings) != 0 {
+		t.Errorf("%+v", timeline.Findings)
+	}
+
+	fetch := func(path string) *http.Response {
+		req, err := http.NewRequest(http.MethodGet, base+path, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Authorization", "Bearer "+token)
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res
+	}
+	res := fetch("/api/sessions/x/export")
+	defer res.Body.Close()
+	body, err := io.ReadAll(res.Body)
+	if err != nil || res.StatusCode != 200 || strings.Count(string(body), "\n") != 1 || !strings.Contains(string(body), `"f1"`) {
+		t.Errorf("%d %q %v", res.StatusCode, body, err)
+	}
+	if got := res.Header.Get("Content-Disposition"); got != `attachment; filename="claude_code_x_____y.jsonl"` {
+		t.Errorf("disposition = %q", got)
+	}
+	missing := fetch("/api/sessions/nope/export")
+	missing.Body.Close()
+	if missing.StatusCode != 404 {
+		t.Errorf("%d", missing.StatusCode)
 	}
 }
 

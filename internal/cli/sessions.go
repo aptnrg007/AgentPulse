@@ -1,8 +1,10 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"io"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -41,7 +43,7 @@ func sessionsCmd() *cobra.Command {
 		Args:  cobra.NoArgs,
 		RunE:  func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 	}
-	cmd.AddCommand(sessionsListCmd(), sessionsShowCmd())
+	cmd.AddCommand(sessionsListCmd(), sessionsShowCmd(), sessionsExportCmd())
 	return cmd
 }
 
@@ -191,4 +193,49 @@ func timeline(events []event.Envelope) [][]string {
 		})
 	}
 	return rows
+}
+
+func sessionsExportCmd() *cobra.Command {
+	var output string
+	cmd := &cobra.Command{
+		Use:   "export <id-or-prefix>",
+		Short: "Write a session's events as JSON Lines",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) (err error) {
+			a, err := openApp(cmd.Context())
+			if err != nil {
+				return err
+			}
+			defer a.db.Close()
+			session, err := a.db.GetSession(cmd.Context(), args[0], a.sessionFilter())
+			if err != nil {
+				return err
+			}
+			lines, err := a.db.ExportSession(cmd.Context(), session.ID)
+			if err != nil {
+				return err
+			}
+			out := cmd.OutOrStdout()
+			if output != "" {
+				// Private, and never over an existing file.
+				f, err := os.OpenFile(output, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+				if err != nil {
+					return fmt.Errorf("create export: %w", err)
+				}
+				defer func() { err = errors.Join(err, f.Close()) }()
+				out = f
+			}
+			for _, line := range lines {
+				if _, err := fmt.Fprintf(out, "%s\n", line); err != nil {
+					return fmt.Errorf("write export: %w", err)
+				}
+			}
+			if output != "" {
+				_, err = fmt.Fprintf(cmd.OutOrStdout(), "wrote %d events to %s\n", len(lines), output)
+			}
+			return err
+		},
+	}
+	cmd.Flags().StringVarP(&output, "output", "o", "", "write to this new file instead of standard output")
+	return cmd
 }

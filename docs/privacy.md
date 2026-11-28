@@ -101,6 +101,12 @@ stored **as written**:
 
 The list is not complete.
 
+## Exports
+
+`sessions export` and the dashboard's export link write a session's stored events
+to a file of your choosing: redacted as stored, including prompts and tool inputs
+if capture was on. What happens to that file is up to you.
+
 ## Files
 
 | Path | Contents |

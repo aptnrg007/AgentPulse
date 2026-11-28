@@ -21,6 +21,7 @@ export function App() {
   const parts = useHash().replace(/^#\/?/, "").split("/");
   const page = parts[0] ?? "";
   const sessionId = page === "sessions" && parts[1] ? decodeURIComponent(parts[1]) : "";
+  const focus = parts[2] ?? "";
   const [days, setDays] = useState(7);
   const { revision, live } = useLiveRevision();
 
@@ -52,7 +53,7 @@ export function App() {
         <span className="muted small">{live ? "● live" : "○ not connected"}</span>
       </header>
       <main>
-        {sessionId ? <Session key={sessionId} id={sessionId} />
+        {sessionId ? <Session key={`${sessionId}/${focus}`} id={sessionId} focus={focus} />
           : page === "sessions" ? <Sessions />
           : page === "usage" ? <Usage days={days} />
           : page === "security" ? <Security />

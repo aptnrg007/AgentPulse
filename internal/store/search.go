@@ -144,3 +144,24 @@ func (s *Store) column(ctx context.Context, query string) ([]string, error) {
 	}
 	return out, rows.Err()
 }
+
+// ExportSession returns a session's stored envelopes, oldest first.
+func (s *Store) ExportSession(ctx context.Context, sessionID string) ([][]byte, error) {
+	rows, err := s.db.QueryContext(ctx, "SELECT body FROM events WHERE session_id = ? ORDER BY ts, rowid", sessionID)
+	if err != nil {
+		return nil, fmt.Errorf("export: %w", err)
+	}
+	defer rows.Close()
+	var out [][]byte
+	for rows.Next() {
+		var body []byte
+		if err := rows.Scan(&body); err != nil {
+			return nil, fmt.Errorf("export: %w", err)
+		}
+		out = append(out, body)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("export: %w", err)
+	}
+	return out, nil
+}

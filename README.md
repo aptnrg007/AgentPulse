@@ -48,6 +48,7 @@ Usage arrives only while `serve` is running, from sessions started after the ins
 | `uninstall claude [--project] [--dry-run]` | Remove only AgentPulse's hooks |
 | `sessions list [--project] [--since 7d] [--limit 20] [--json]` | Sessions, most recent first |
 | `sessions show <id> [--json]` | One session and its timeline |
+| `sessions export <id> [-o file]` | A session's events as JSON Lines |
 | `events list [--session] [--kind] [--since] [--limit] [--json]` | Raw events |
 | `status` | Store anything waiting in the spool and summarize |
 | `doctor` | Check that recording works, with a fix for each problem |
@@ -57,6 +58,10 @@ Usage arrives only while `serve` is running, from sessions started after the ins
 | `config show`, `config path` | The effective configuration and its file |
 
 `install` backs the settings file up (`<file>.agentpulse-bak.<time>`, last five kept) before changing it. `--dry-run` shows the change as a diff.
+
+## Investigating
+
+In the dashboard: **Search** finds commands, paths, patterns and finding evidence across sessions. A finding links to its event in the session's timeline, and shows whether the call ran, failed, was rejected or has no result. A session page can export its events and, if it started in a git repository, show what changed.
 
 ## Security findings
 

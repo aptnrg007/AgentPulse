@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aptnrg007/AgentPulse/internal/event/eventtest"
 	"github.com/aptnrg007/AgentPulse/internal/golden"
 	"github.com/aptnrg007/AgentPulse/internal/privacy"
 	"github.com/aptnrg007/AgentPulse/internal/provider/claude"
@@ -313,5 +314,37 @@ func TestDoctorFindings(t *testing.T) {
 				t.Errorf("no fix hint:\n%s", out)
 			}
 		})
+	}
+}
+
+func TestSessionsExport(t *testing.T) {
+	reading(t)
+	out := execute(t, "sessions", "export", "aaaa")
+	lines := strings.Split(strings.TrimSuffix(out, "\n"), "\n")
+	if len(lines) != 19 {
+		t.Fatalf("%d lines", len(lines))
+	}
+	for _, line := range lines {
+		if err := eventtest.Validate([]byte(line)); err != nil {
+			t.Fatalf("%v: %s", err, line)
+		}
+	}
+	file := filepath.Join(t.TempDir(), "s.jsonl")
+	if got := execute(t, "sessions", "export", "aaaa", "-o", file); !strings.Contains(got, "wrote 19 events") {
+		t.Errorf("%q", got)
+	}
+	data, err := os.ReadFile(file)
+	if err != nil || string(data) != out {
+		t.Errorf("file differs: %v", err)
+	}
+	if info, err := os.Stat(file); err != nil || info.Mode().Perm() != 0o600 {
+		t.Errorf("mode: %v %v", info.Mode(), err)
+	}
+	cmd := New()
+	cmd.SetOut(&strings.Builder{})
+	cmd.SetErr(&strings.Builder{})
+	cmd.SetArgs([]string{"sessions", "export", "aaaa", "-o", file})
+	if err := cmd.Execute(); err == nil {
+		t.Error("overwrote an existing file")
 	}
 }

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useApi } from "../api";
 import { Async, Card, Empty, Tile } from "../components";
 import { count, shortId, when } from "../format";
-import type { Findings, Severity } from "../types/api";
+import type { Finding, Findings, Severity } from "../types/api";
 
 const severities: Severity[] = ["critical", "high", "medium", "low", "info"];
 
@@ -11,6 +11,16 @@ const categories = {
   dangerous_command: "Dangerous command",
   sensitive_file: "Sensitive file",
 } as const;
+
+function outcomeMeaning(outcome: Finding["outcome"]): string | undefined {
+  switch (outcome) {
+    case "ran": return "The tool call completed";
+    case "failed": return "The tool call ran and reported an error";
+    case "rejected": return "The tool call was refused: it did not run";
+    case "no result": return "No result was recorded: it may have been refused, or still be running";
+    default: return undefined;
+  }
+}
 
 export function Security() {
   const [status, setStatus] = useState("open");
@@ -56,7 +66,7 @@ export function Security() {
                   <table>
                     <thead>
                       <tr>
-                        <th>Severity</th><th>What</th><th>Evidence</th><th>When</th><th>Session</th><th>ID</th>
+                        <th>Severity</th><th>What</th><th>Evidence</th><th>Outcome</th><th>When</th><th>Session</th><th>ID</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -71,8 +81,13 @@ export function Security() {
                             <code>{f.evidence}</code>
                             {f.source === "content" && <div className="muted small">written to a file, not run</div>}
                           </td>
+                          <td title={outcomeMeaning(f.outcome)}>{f.outcome ?? "–"}</td>
                           <td>{when(f.time)}</td>
-                          <td><a href={`#/sessions/${encodeURIComponent(f.session_id)}`}><code>{shortId(f.session_id)}</code></a></td>
+                          <td>
+                            <a href={`#/sessions/${encodeURIComponent(f.session_id)}/${f.event_id}`} title="Show in the timeline">
+                              <code>{shortId(f.session_id)}</code> →
+                            </a>
+                          </td>
                           <td><code title={f.status}>{f.id.slice(0, 12)}</code></td>
                         </tr>
                       ))}

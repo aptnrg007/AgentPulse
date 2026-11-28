@@ -75,3 +75,37 @@ func TestFindings(t *testing.T) {
 		}
 	}
 }
+
+func TestFindingOutcomes(t *testing.T) {
+	s := openStore(t, t.TempDir())
+	call := func(id string, kind event.Kind, sec int, findings ...event.Finding) event.Envelope {
+		return ev("a", kind, sec, func(e *event.Envelope) {
+			e.Correlation.ToolUseID = event.NullString(id)
+			e.Tool = &event.Tool{Name: "Bash", Category: event.Shell}
+			e.Findings = findings
+			e.ProviderData["decision"] = "reject"
+		})
+	}
+	ingest(t, s,
+		call("t1", event.ToolStarted, 1, found("ran", "high")), call("t1", event.ToolCompleted, 2),
+		call("t2", event.ToolStarted, 3, found("failed", "high")), call("t2", event.ToolFailed, 4),
+		call("t3", event.ToolStarted, 5, found("denied", "high")), call("t3", event.PermissionDenied, 6),
+		call("t4", event.ToolStarted, 7, found("rejected", "high")), call("t4", event.PermissionDecided, 8),
+		call("t5", event.ToolStarted, 9, found("pending", "high")),
+		ev("a", event.PromptSubmitted, 10, func(e *event.Envelope) { e.Findings = []event.Finding{found("prompt", "high")} }),
+	)
+	got, err := s.ListFindings(context.Background(), FindingFilter{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{"ran": "ran", "failed": "failed", "denied": "rejected", "rejected": "rejected",
+		"pending": "no result", "prompt": ""}
+	if len(got) != len(want) {
+		t.Fatalf("%d findings", len(got))
+	}
+	for _, f := range got {
+		if f.Outcome != want[f.ID] {
+			t.Errorf("%s: outcome %q, want %q", f.ID, f.Outcome, want[f.ID])
+		}
+	}
+}

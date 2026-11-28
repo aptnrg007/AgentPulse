@@ -132,6 +132,7 @@ export interface SessionDetail {
 
 export interface SessionEvents {
   rows: Row[];
+  findings: Record<string, Finding[]>;
 }
 
 export interface Usage {
@@ -156,6 +157,7 @@ export interface Finding {
   tool?: string;
   evidence: string;
   status: "open" | "acknowledged" | "dismissed";
+  outcome?: "ran" | "failed" | "rejected" | "no result";
 }
 
 export interface Findings {

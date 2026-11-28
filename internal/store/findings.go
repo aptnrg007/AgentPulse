@@ -32,6 +32,9 @@ type Finding struct {
 	Tool      string    `json:"tool,omitempty"`
 	Evidence  string    `json:"evidence"`
 	Status    string    `json:"status"`
+	// Outcome is what became of the tool call: ran, failed, rejected or "no
+	// result". A finding is raised when a call is attempted. Empty for prompts.
+	Outcome string `json:"outcome,omitempty"`
 }
 
 // insertFindings stores an event's findings that are not already stored, and
@@ -94,8 +97,22 @@ type FindingFilter struct {
 	Limit     int
 }
 
+// findingColumns also works out each call's outcome from its other events, so
+// that it is current whenever it is read.
 const findingColumns = `SELECT id, session_id, event_id, ts, rule_id, category, severity, source,
-	tool_name, evidence, status FROM findings`
+	tool_name, evidence, status,
+	(SELECT CASE
+			WHEN e.tool_use_id IS NULL THEN NULL
+			WHEN EXISTS (SELECT 1 FROM events o WHERE o.tool_use_id = e.tool_use_id AND o.session_id = e.session_id
+				AND (o.kind = 'permission.denied' OR o.kind = 'permission.decided'
+					AND json_extract(o.body, '$.provider_data.decision') = 'reject')) THEN 'rejected'
+			WHEN EXISTS (SELECT 1 FROM events o WHERE o.tool_use_id = e.tool_use_id AND o.session_id = e.session_id
+				AND o.kind = 'tool.failed') THEN 'failed'
+			WHEN EXISTS (SELECT 1 FROM events o WHERE o.tool_use_id = e.tool_use_id AND o.session_id = e.session_id
+				AND o.kind = 'tool.completed') THEN 'ran'
+			ELSE 'no result'
+		END FROM events e WHERE e.id = findings.event_id) AS outcome
+	FROM findings`
 
 // ListFindings returns matching findings, most severe first and then newest.
 func (s *Store) ListFindings(ctx context.Context, f FindingFilter) ([]Finding, error) {
@@ -137,12 +154,12 @@ func (s *Store) findings(ctx context.Context, query string, args ...any) ([]Find
 	for rows.Next() {
 		var f Finding
 		var ts int64
-		var tool sql.NullString
+		var tool, outcome sql.NullString
 		if err := rows.Scan(&f.ID, &f.SessionID, &f.EventID, &ts, &f.Rule, &f.Category, &f.Severity,
-			&f.Source, &tool, &f.Evidence, &f.Status); err != nil {
+			&f.Source, &tool, &f.Evidence, &f.Status, &outcome); err != nil {
 			return nil, fmt.Errorf("scan finding: %w", err)
 		}
-		f.Time, f.Tool = time.UnixMilli(ts).UTC(), tool.String
+		f.Time, f.Tool, f.Outcome = time.UnixMilli(ts).UTC(), tool.String, outcome.String
 		out = append(out, f)
 	}
 	if err := rows.Err(); err != nil {

@@ -203,7 +203,7 @@ Counters are incremented only when the event insert actually inserted a row (che
 
 - [x] **4.1 Session diff.** Record the repository root and `git rev-parse HEAD` in SessionStart (within the deadline) and on every Stop, so the end is the last turn's; never in tool hooks or SessionEnd. On demand, the UI shows the committed changes from start to end and, labelled as current state, the uncommitted changes and untracked file names. Diffs are redacted, omit sensitive files and are never stored.
 - [x] **4.2 Search.** FTS5 index over `target` and finding evidence; timeline filters (kind, tool, severity, project, date, session).
-- [ ] **4.3 Investigation.** Finding to event to surrounding context navigation, with each finding's outcome (ran, failed, rejected, no result); session export as JSONL of envelopes.
+- [x] **4.3 Investigation.** Finding to event to surrounding context navigation, with each finding's outcome (ran, failed, rejected, no result); session export as JSONL of envelopes.
 
 **⏸ STOP — milestone review.**
 

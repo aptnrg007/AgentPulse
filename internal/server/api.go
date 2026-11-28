@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/aptnrg007/AgentPulse/internal/event"
@@ -63,6 +64,8 @@ type (
 	}
 	eventsResponse struct {
 		Rows []event.Row `json:"rows"`
+		// Findings are listed by the event they were raised on.
+		Findings map[string][]store.Finding `json:"findings"`
 	}
 	usageResponse struct {
 		Days     int            `json:"days"`
@@ -138,6 +141,7 @@ func (a *API) register(mux *http.ServeMux) {
 	handle("/api/sessions/{id}", a.session)
 	handle("/api/sessions/{id}/events", a.events)
 	handle("/api/sessions/{id}/diff", a.diff)
+	mux.HandleFunc("GET /api/sessions/{id}/export", a.export)
 	handle("/api/usage", a.usage)
 	handle("/api/findings", a.findings)
 	handle("/api/search", a.search)
@@ -264,7 +268,52 @@ func (a *API) events(r *http.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return eventsResponse{Rows: event.Timeline(events)}, nil
+	findings, err := a.DB.ListFindings(r.Context(), store.FindingFilter{SessionID: s.ID})
+	if err != nil {
+		return nil, err
+	}
+	out := eventsResponse{Rows: event.Timeline(events), Findings: map[string][]store.Finding{}}
+	for _, f := range findings {
+		out.Findings[f.EventID] = append(out.Findings[f.EventID], f)
+	}
+	return out, nil
+}
+
+// export sends a session's events as JSON Lines, to be saved.
+func (a *API) export(w http.ResponseWriter, r *http.Request) {
+	fail := func(status int, message string) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(status)
+		_ = json.NewEncoder(w).Encode(errorResponse{message})
+	}
+	s, err := a.DB.GetSession(r.Context(), r.PathValue("id"), a.filter())
+	if errors.Is(err, store.ErrNotFound) {
+		fail(http.StatusNotFound, err.Error())
+		return
+	}
+	var lines [][]byte
+	if err == nil {
+		lines, err = a.DB.ExportSession(r.Context(), s.ID)
+	}
+	if err != nil {
+		a.Log.Error("export failed", "error", err.Error())
+		fail(http.StatusInternalServerError, "internal error; see serve.log")
+		return
+	}
+	// The ID comes from a hook payload, so only safe characters name the file.
+	name := strings.Map(func(c rune) rune {
+		if c == '-' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' {
+			return c
+		}
+		return '_'
+	}, s.ID)
+	w.Header().Set("Content-Type", "application/x-ndjson")
+	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`.jsonl"`)
+	for _, line := range lines {
+		if _, err := fmt.Fprintf(w, "%s\n", line); err != nil {
+			return
+		}
+	}
 }
 
 func (a *API) usage(r *http.Request) (any, error) {
