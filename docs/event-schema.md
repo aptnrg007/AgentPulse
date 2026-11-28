@@ -36,6 +36,7 @@ Every event AgentPulse stores is one envelope. The Go types are in
 | `outcome.error` | A short class (`exit code 1`, `interrupted`), never tool output |
 | `privacy.detector_hits` | Rule IDs and counts, never the matched text |
 | `content` | Absent unless content capture is enabled: `prompt`, `tool_input` |
+| `findings` | Absent unless a security rule matched: `fingerprint`, `rule`, `category`, `severity`, `source`, redacted `evidence` |
 | `provider_data` | Provider-specific values: `hook_event_name`, and where present `permission_mode`, `cwd`, `transcript_path`, `model`, `source`, `reason`, `trigger`, `phase`, `notification_type`, `injected`, `truncated` |
 
 ## Kinds

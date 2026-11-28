@@ -20,6 +20,7 @@ import (
 	"github.com/aptnrg007/AgentPulse/internal/event"
 	"github.com/aptnrg007/AgentPulse/internal/privacy"
 	"github.com/aptnrg007/AgentPulse/internal/provider/claude"
+	"github.com/aptnrg007/AgentPulse/internal/security"
 	"github.com/aptnrg007/AgentPulse/internal/store"
 )
 
@@ -179,12 +180,39 @@ func (h *handler) read(stdin io.Reader) (event.Envelope, error) {
 		e.ProviderData["truncated"] = true
 		e.Output = head // scanned for secrets, then discarded
 	}
+	// The rules look at the input as it was; what they keep is redacted.
+	input := security.Capture(e)
 	privacy.Apply(&e, privacy.Policy{
 		Prompts:    h.cfg.Capture.Prompts,
 		ToolInputs: h.cfg.Capture.ToolInputs,
 		ScanBytes:  h.cfg.Hook.ScanResponseBytes,
 	})
+	h.findings(&e, input)
 	return e, nil
+}
+
+// findings adds what the security rules find. Whatever goes wrong here, the
+// event is still recorded.
+func (h *handler) findings(e *event.Envelope, input security.Input) {
+	defer func() {
+		if r := recover(); r != nil {
+			h.log.Error("security rules panicked", "type", fmt.Sprintf("%T", r))
+		}
+	}()
+	engine, err := security.Load(h.home)
+	if err != nil {
+		h.log.Warn("security rules", "error", err.Error())
+	}
+	if engine == nil {
+		return
+	}
+	key, err := security.Key(h.home)
+	if err != nil {
+		h.log.Error("security findings skipped", "error", err.Error())
+		return
+	}
+	userDir, _ := os.UserHomeDir() // without it, ~/ patterns stay unexpanded
+	e.Findings = engine.Findings(*e, input, security.Context{Key: key, UserDir: userDir})
 }
 
 // tailWriter keeps the last tailBytes written to it.

@@ -42,6 +42,14 @@ export interface Envelope {
   };
   content?: { prompt?: string; tool_input?: unknown };
   provider_data: Record<string, unknown> | null;
+  findings?: {
+    fingerprint: string;
+    rule: string;
+    category: string;
+    severity: string;
+    source: string;
+    evidence: string;
+  }[];
 }
 
 export interface Row {

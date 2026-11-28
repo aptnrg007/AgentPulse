@@ -258,3 +258,8 @@ without subagents.
 Also from this setup: a session resumed after install picked up both the hooks
 and the telemetry settings, and had no model in the sessions table although
 telemetry reported one.
+
+## M3 measurements
+
+With security rules in the hook, `scripts/bench-hook.sh` over 1000 runs: p50
+10.3 ms, p95 11.5 ms, **p99 13.0 ms** (11.6 ms before M3's rules).

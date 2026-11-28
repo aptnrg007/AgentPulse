@@ -1,0 +1,55 @@
+# Sensitive files: reading or writing one, by a file tool or a shell command.
+#
+# A pattern without a slash matches a file name. One starting with ~/ matches
+# under the home directory, and a trailing /* matches at any depth.
+
+[[rule]]
+id = "file.env"
+category = "sensitive_file"
+severity = "medium"
+applies_to = ["file.read", "file.write", "shell"]
+paths = [".env", ".env.*", "*.env"]
+except = [".env.example", ".env.sample", ".env.template", ".env.dist", "example.env"]
+remediation = "Give the assistant an example file instead, or deny access to .env in its permissions."
+
+[[rule]]
+id = "file.ssh"
+category = "sensitive_file"
+severity = "high"
+applies_to = ["file.read", "file.write", "shell"]
+paths = ["~/.ssh/*"]
+except = ["*.pub", "known_hosts*"]
+remediation = "Deny access to ~/.ssh. If a private key was read, replace it."
+
+[[rule]]
+id = "file.ssh_key"
+category = "sensitive_file"
+severity = "high"
+applies_to = ["file.read", "file.write", "shell"]
+paths = ["id_rsa*", "id_ed25519*", "id_ecdsa*"]
+except = ["*.pub"]
+remediation = "If a private key was read, replace it."
+
+[[rule]]
+id = "file.cloud_credentials"
+category = "sensitive_file"
+severity = "high"
+applies_to = ["file.read", "file.write", "shell"]
+paths = ["~/.aws/credentials", "~/.config/gcloud/*", "~/.kube/config"]
+remediation = "Use short-lived credentials, and rotate any that were exposed."
+
+[[rule]]
+id = "file.key_material"
+category = "sensitive_file"
+severity = "medium"
+applies_to = ["file.read", "file.write", "shell"]
+paths = ["*.pem", "*.key"]
+remediation = "Check whether this is a private key; replace it if so."
+
+[[rule]]
+id = "file.registry_credentials"
+category = "sensitive_file"
+severity = "medium"
+applies_to = ["file.read", "file.write", "shell"]
+paths = [".npmrc", ".pypirc", ".netrc"]
+remediation = "These files often hold tokens. Rotate any that were exposed."

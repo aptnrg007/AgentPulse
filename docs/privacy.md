@@ -26,6 +26,17 @@ For each hook event:
 The target is part of a tool's input. If your commands, paths or search patterns
 are sensitive, treat the database as sensitive.
 
+## Security findings
+
+When a rule matches, the hook stores a finding: the rule, severity, session, tool
+and a line of **evidence**, which is the matching command or path after
+redaction, cut to 200 characters. A finding about a secret names the detector and
+where it was seen, never the secret. Text a tool writes to a file is checked as
+it passes; only a matching line becomes evidence, redacted like any command, even
+though file contents are otherwise not stored.
+
+`~/.agentpulse/key` is a random per-install key used to give findings stable IDs.
+
 ## Usage from telemetry
 
 While `agentpulse serve` runs and telemetry is enabled, it also stores, per model

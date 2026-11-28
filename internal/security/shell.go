@@ -24,7 +24,8 @@ type command struct {
 	// upstream names the programs piped into it, and upstreamArgs their
 	// arguments.
 	upstream, upstreamArgs []string
-	input                  string // heredoc or here-string
+	input                  string   // heredoc or here-string
+	redirects              []string // files redirected from or to
 }
 
 // parseScript lists the commands a shell script would run, looking inside
@@ -45,6 +46,7 @@ func parseDepth(script string, depth int) []command {
 
 	upstream := map[*syntax.CallExpr][]*syntax.CallExpr{}
 	input := map[*syntax.CallExpr]string{}
+	redirects := map[*syntax.CallExpr][]string{}
 	var calls []*syntax.CallExpr
 	syntax.Walk(file, func(node syntax.Node) bool {
 		switch n := node.(type) {
@@ -55,6 +57,8 @@ func parseDepth(script string, depth int) []command {
 						input[call] += wordText(r.Hdoc)
 					} else if r.Op == syntax.WordHdoc {
 						input[call] += wordText(r.Word)
+					} else if r.Word != nil {
+						redirects[call] = append(redirects[call], wordText(r.Word))
 					}
 				}
 			}
@@ -79,7 +83,8 @@ func parseDepth(script string, depth int) []command {
 		if name == "" {
 			continue
 		}
-		c := command{name: name, args: args, input: input[call], source: source(script, call)}
+		c := command{name: name, args: args, input: input[call], redirects: redirects[call],
+			source: source(script, call)}
 		for _, u := range upstream[call] {
 			if from, fromArgs := unwrap(words(u)); from != "" {
 				c.upstream = append(c.upstream, from)

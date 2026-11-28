@@ -92,7 +92,23 @@
         "tool_input": {}
       }
     },
-    "provider_data": { "type": ["object", "null"] }
+    "provider_data": { "type": ["object", "null"] },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["fingerprint", "rule", "category", "severity", "source", "evidence"],
+        "properties": {
+          "fingerprint": { "type": "string", "minLength": 1 },
+          "rule": { "type": "string", "minLength": 1 },
+          "category": { "enum": ["secret", "dangerous_command", "sensitive_file"] },
+          "severity": { "enum": ["critical", "high", "medium", "low", "info"] },
+          "source": { "enum": ["command", "content", "path", "secret"] },
+          "evidence": { "type": "string" }
+        }
+      }
+    }
   },
   "$defs": {
     "nullString": { "type": ["string", "null"], "minLength": 1 }

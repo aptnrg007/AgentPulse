@@ -75,6 +75,9 @@ func (s *Store) ingest(ctx context.Context, e event.Envelope) error {
 	if err := updateSession(ctx, tx, e, projectID, inserted); err != nil {
 		return err
 	}
+	if _, err := insertFindings(ctx, tx, e, e.Findings); err != nil {
+		return err
+	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("commit: %w", err)
 	}

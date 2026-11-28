@@ -111,10 +111,25 @@ type Envelope struct {
 	// Content is only persisted when content capture is enabled.
 	Content      *Content       `json:"content,omitempty"`
 	ProviderData map[string]any `json:"provider_data"`
+	// Findings are the security rules this event matched.
+	Findings []Finding `json:"findings,omitempty"`
 
 	// Output is raw tool output, carried only so that it can be scanned. It is
 	// never encoded.
 	Output []byte `json:"-"`
+}
+
+// Finding is one security rule matched by an event.
+type Finding struct {
+	// Fingerprint identifies the finding: the same one found again is the same.
+	Fingerprint string `json:"fingerprint"`
+	Rule        string `json:"rule"`
+	Category    string `json:"category"`
+	Severity    string `json:"severity"`
+	// Source is where it was seen: command, content, path or secret.
+	Source string `json:"source"`
+	// Evidence is redacted.
+	Evidence string `json:"evidence"`
 }
 
 // Provider is the assistant that produced the event.
@@ -208,6 +223,10 @@ func (e Envelope) Validate() error {
 	check(e.Privacy.Redactions >= 0, "negative redaction count")
 	for _, h := range e.Privacy.DetectorHits {
 		check(h.Rule != "" && h.Count > 0, "empty detector hit")
+	}
+	for _, f := range e.Findings {
+		check(f.Fingerprint != "" && f.Rule != "" && f.Category != "" && f.Severity != "" && f.Source != "",
+			"incomplete finding %q", f.Rule)
 	}
 	check(e.Content == nil || e.Privacy.ContentCaptured, "content present but not marked captured")
 	return errors.Join(errs...)

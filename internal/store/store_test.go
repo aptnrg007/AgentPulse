@@ -93,7 +93,7 @@ func TestOpenAndMigrations(t *testing.T) {
 	ingest(t, s, ev("a", event.SessionStarted, 0))
 
 	for pragma, want := range map[string]string{
-		"journal_mode": "wal", "busy_timeout": "2000", "foreign_keys": "1", "user_version": "2",
+		"journal_mode": "wal", "busy_timeout": "2000", "foreign_keys": "1", "user_version": "3",
 	} {
 		var got string
 		if err := s.db.QueryRow("PRAGMA " + pragma).Scan(&got); err != nil || got != want {
@@ -124,7 +124,7 @@ func TestUpgradeFromTheFirstSchema(t *testing.T) {
 	home := t.TempDir()
 	s := openStore(t, home)
 	ingest(t, s, ev("a", event.SessionStarted, 0))
-	for _, q := range []string{"DROP TABLE api_requests", "PRAGMA user_version = 1"} {
+	for _, q := range []string{"DROP TABLE api_requests", "DROP TABLE findings", "PRAGMA user_version = 1"} {
 		if _, err := s.db.Exec(q); err != nil {
 			t.Fatal(err)
 		}
