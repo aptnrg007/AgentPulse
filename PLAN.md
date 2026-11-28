@@ -6,7 +6,7 @@ The first target is narrower: **M1 is done when `agentpulse install claude` foll
 
 Rules: one task at a time, tick it when its acceptance criteria pass, and **stop for review at the end of each milestone** (see CLAUDE.md).
 
-Status: M5 tasks done; PR #4 awaits review and merge, then the user tags v0.1.0. M2 2.7 deferred. M0 recording gaps are still open (see docs/claude-integration.md).
+Status: v0.2 in progress (see the end of this file). M5 tasks done; PR #4 awaits review and merge, then the user tags v0.1.0. M2 2.7 deferred. M0 recording gaps are still open (see docs/claude-integration.md).
 
 ---
 
@@ -226,3 +226,64 @@ Counters are incremented only when the event insert actually inserted a row (che
 | Project identity | Git root path | Users move repos |
 | Install mechanism | settings.json edits; Claude Code plugin in v0.2 | After v0.1 |
 | Windows | Unsupported in v0.1 | After v0.1 |
+
+---
+
+# v0.2: several providers
+
+Approved plan. Codex first, then Google's Antigravity CLI, then Grok Build. No
+Gemini CLI adapter: Google's docs say it was replaced by Antigravity CLI for free
+and Google One users. Agent Client Protocol is rejected for Grok: it drives
+sessions, and passive observation is not documented. Only recorded behaviour
+counts; documentation is a lead.
+
+**Compatibility:** existing Claude installs keep working with no reinstall;
+`hook claude` and the CLI names stay; v0.1 events and spool files are still read.
+
+## P0 — Record real payloads
+
+- [ ] **P0.1 Recorder.** `agentpulse hook record <provider> [--reply JSON]`: writes the payload to `$AGENTPULSE_HOME/raw/<provider>/<event>/`, with every string redacted first, and the names of the provider's environment variables. Exit 0; stdout only what `--reply` says. A script prints each provider's registration.
+- [ ] **P0.2 Recordings.** Human step: upgrade Codex, install Antigravity (`agy`) and Grok Build, run the scripted sessions.
+- [ ] **P0.3 Fixtures and findings.** Anonymize into `internal/provider/<id>/testdata/<version>/`; write `docs/providers/<name>.md`. Answer: neutral stdout per event (Antigravity especially); token semantics against a total; trust; whether Grok runs Claude's hooks and how its payload is told apart.
+
+## P1 — Provider architecture
+
+- [ ] **P1.1** `internal/settings`: the JSON splicer, diff and backup/atomic write, moved out of the Claude adapter.
+- [ ] **P1.2** `internal/provider` with a static registry; Claude behind it; one shared hook pipeline; `install`, `status` and `doctor` by provider.
+- [ ] **P1.3** Grok guard: `hook claude` records nothing for a Grok payload.
+- AC: existing tests and golden files pass unchanged; a v0.1.0 install still records.
+
+## P2 — Schema v1, database, capabilities
+
+- [ ] **P2.1** `agentpulse.event/v1`, additive: `event_name`, `model`, `usage`, kinds `model.requested` and `model.completed`; readers accept v0 and v1. `input` means uncached input. `outcome` is omitted when unknown.
+- [ ] **P2.2** Migration 0007: `api_requests` gains `provider`, `reasoning_tokens`, `source`, nullable token columns, key (provider, request_id); index sessions by provider. Upgrade test from a v0.1.0 database and spool.
+- [ ] **P2.3** Capabilities (yes, partial or no, per provider and version): `agentpulse providers`, `GET /api/providers`, `doctor`.
+
+## P3 — Codex
+
+`$CODEX_HOME/hooks.json`, command as one quoted string, trust through `/hooks`
+(never bypassed), usage from `PostModelRequest`, file paths and written lines from
+`apply_patch`, reduced capabilities for older versions.
+
+## P4 — Antigravity CLI
+
+`~/.gemini/config/hooks.json`, one named entry. **Gate:** no registration until a
+neutral reply is proven; never a decision; without one, `PreToolUse` is left out.
+No tokens, tool output or session end. `lastUserInput` is dropped unless prompts
+are captured.
+
+## P5 — Grok Build (go/no-go from P0)
+
+`~/.grok/hooks/agentpulse.json`; usage from its OpenTelemetry logs (alpha).
+
+## P6 — Dashboard
+
+Provider filter and badges, comparison, usage by provider and model. A value a
+provider does not report shows as "not reported", never 0.
+
+## P7 — Docs, e2e, release
+
+Per-provider docs and `make e2e PROVIDER=…`; the user tags v0.2.0.
+
+**⏸ STOP after each milestone for review.**
+

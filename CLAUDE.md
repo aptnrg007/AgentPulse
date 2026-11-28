@@ -1,6 +1,6 @@
 # AgentPulse
 
-Local-first observability, analytics and security monitoring for AI coding assistants. Claude Code is the first provider.
+Local-first observability, analytics and security monitoring for AI coding assistants. Claude Code was the first provider; v0.2 adds Codex, Antigravity CLI and, if validated, Grok Build.
 The full task plan is in `PLAN.md`. Read it at the start of every session and work on the current milestone only.
 
 ## How to work in this repo
@@ -8,12 +8,12 @@ The full task plan is in `PLAN.md`. Read it at the start of every session and wo
 - Work one task at a time, in PLAN.md order. Before coding a task, state the plan briefly. After it, run `make test lint` and tick the task's checkbox in PLAN.md.
 - **Stop at the end of every milestone.** Summarize what was built, what was learned, and any changes PLAN.md needs, then wait for review. Do not start the next milestone on your own.
 - If real behaviour contradicts PLAN.md (a field is missing, a hook doesn't fire, a number is off), stop and report it. Don't quietly work around it. Record confirmed facts in `docs/claude-integration.md`.
-- Keep abstractions earned. Create no package, interface or config option before a task needs it. There is no provider interface until a second provider exists.
+- Keep abstractions earned. Create no package, interface or config option before a task needs it. Provider-specific logic lives in `internal/provider/<name>/` behind the interface in `internal/provider`; analytics and security logic is never duplicated per provider. Capabilities are declared, not assumed, and nothing a provider does not report is ever filled in.
 - Prefer small, readable code over dependencies that do the interesting work. Allowed dependencies: `modernc.org/sqlite`, `github.com/spf13/cobra`, `github.com/BurntSushi/toml`, `github.com/oklog/ulid/v2`, `github.com/tidwall/sjson` + `github.com/tidwall/gjson`, and later `mvdan.cc/sh/v3` and `go.opentelemetry.io/proto/otlp`. Ask before adding anything else.
 
 ## Non-negotiables
 
-1. **Never break Claude Code.** `agentpulse hook` always exits 0, writes nothing to stdout, finishes within its 250 ms internal deadline, and never panics: wrap it in `recover`.
+1. **Never break the agent being observed.** `agentpulse hook` always exits 0, finishes within its 250 ms internal deadline, and never panics: wrap it in `recover`. It writes to stdout only the neutral reply a provider requires, proven on a real install, and nothing for Claude Code. It never emits a permission decision.
 2. **No raw secrets on disk.** Redaction happens in the hook process before any write: database, spool, logs or fixtures. Logs never contain payloads.
 3. **Never rewrite the user's settings file wholesale.** Edit it surgically with key order preserved, back it up first, write atomically, and remove only AgentPulse-owned handlers. Never round-trip settings through `map[string]any`.
 4. **Local only.** No network calls except the loopback listener of `serve` (127.0.0.1).
