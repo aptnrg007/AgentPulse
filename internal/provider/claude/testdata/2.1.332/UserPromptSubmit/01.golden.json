@@ -1,0 +1,34 @@
+{
+  "spec": "agentpulse.event/v0",
+  "id": "evt_f644ztcqokle47dorboiogamhi",
+  "time": "2026-11-28T07:13:40.722Z",
+  "provider": {
+    "name": "claude_code",
+    "version": null
+  },
+  "session_id": "claude_code:56630622-6b22-4cd3-8d1b-3c45b0ba2074",
+  "project": null,
+  "kind": "prompt.submitted",
+  "correlation": {
+    "prompt_id": "0206f85a-68e9-4921-af39-29cb19c45ff1",
+    "tool_use_id": null,
+    "agent_id": null,
+    "agent_type": null
+  },
+  "tool": null,
+  "outcome": null,
+  "privacy": {
+    "content_captured": false,
+    "redactions": 0,
+    "detector_hits": []
+  },
+  "content": {
+    "prompt": "lorem ipsum dolor sit amet consectetur \n\n\npiscing elit sed do eiusmo\n tempor lorem ipsum dolor sit amet consectetur adipiscing el\nt sed do eiusmo\n tempor lorem ipsum dolo\n sit amet consectetur adipi\ncing elit sed do eiusmod\ntempor lorem ipsum dolor si\n\namet consectetur adipiscing elit sed \nAKIAIOSFODNN7EXAMPLE\nghp_FAKE00000000000000000000000000000000\n-----BEGIN RSA PRIVATE KEY-----\n"
+  },
+  "provider_data": {
+    "cwd": "/home/user/projects",
+    "hook_event_name": "UserPromptSubmit",
+    "permission_mode": "auto",
+    "transcript_path": "/home/user/.claude/projects/-home-user-projects/56630622-6b22-4cd3-8d1b-3c45b0ba2074.jsonl"
+  }
+}

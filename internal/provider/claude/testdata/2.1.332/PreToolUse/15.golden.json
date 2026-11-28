@@ -1,0 +1,42 @@
+{
+  "spec": "agentpulse.event/v0",
+  "id": "evt_2mm72egbo3mmsyf65jm2fbzyeo",
+  "time": "2026-11-28T07:56:58.263Z",
+  "provider": {
+    "name": "claude_code",
+    "version": null
+  },
+  "session_id": "claude_code:63b2f316-1c86-40cc-88ce-add3f4539138",
+  "project": null,
+  "kind": "tool.started",
+  "correlation": {
+    "prompt_id": "198c6f88-4ca7-412e-8520-ff792b1f0d77",
+    "tool_use_id": "toolu_01Mvj7wUockjSWuGrYQeDXNn",
+    "agent_id": null,
+    "agent_type": null
+  },
+  "tool": {
+    "name": "Bash",
+    "category": "shell",
+    "target": "touch a.txt",
+    "mcp_server": null
+  },
+  "outcome": null,
+  "privacy": {
+    "content_captured": false,
+    "redactions": 0,
+    "detector_hits": []
+  },
+  "content": {
+    "tool_input": {
+      "command": "touch a.txt",
+      "description": "lorem ipsum dolor sit a"
+    }
+  },
+  "provider_data": {
+    "cwd": "/home/user/projects/session-test",
+    "hook_event_name": "PreToolUse",
+    "permission_mode": "default",
+    "transcript_path": "/home/user/.claude/projects/-home-user-projects-session-test/63b2f316-1c86-40cc-88ce-add3f4539138.jsonl"
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "spec": "agentpulse.event/v0",
+  "id": "evt_01m8gjjpm5990e2z36cef7x5xq",
+  "time": "2026-11-28T07:58:08.005Z",
+  "provider": {
+    "name": "claude_code",
+    "version": null
+  },
+  "session_id": "claude_code:63b2f316-1c86-40cc-88ce-add3f4539138",
+  "project": null,
+  "kind": "agent.stopped",
+  "correlation": {
+    "prompt_id": "d755ff3b-8620-4ff5-849c-612ef2ce2b79",
+    "tool_use_id": null,
+    "agent_id": "a909dc34d52f7a8de",
+    "agent_type": null
+  },
+  "tool": null,
+  "outcome": null,
+  "privacy": {
+    "content_captured": false,
+    "redactions": 0,
+    "detector_hits": []
+  },
+  "provider_data": {
+    "cwd": "/home/user/projects/session-test",
+    "hook_event_name": "SubagentStop",
+    "permission_mode": "default",
+    "transcript_path": "/home/user/.claude/projects/-home-user-projects-session-test/63b2f316-1c86-40cc-88ce-add3f4539138.jsonl"
+  }
+}

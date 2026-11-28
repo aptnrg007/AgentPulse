@@ -1,0 +1,47 @@
+{
+  "spec": "agentpulse.event/v0",
+  "id": "evt_7hyg3v75n64m6lnwiro2ad2cu5",
+  "time": "2026-11-28T07:13:59.605Z",
+  "provider": {
+    "name": "claude_code",
+    "version": null
+  },
+  "session_id": "claude_code:56630622-6b22-4cd3-8d1b-3c45b0ba2074",
+  "project": null,
+  "kind": "tool.completed",
+  "correlation": {
+    "prompt_id": "0206f85a-68e9-4921-af39-29cb19c45ff1",
+    "tool_use_id": "toolu_01LEmAoniqW1Wj6tLjnZ4YYA",
+    "agent_id": null,
+    "agent_type": null
+  },
+  "tool": {
+    "name": "Agent",
+    "category": "agent",
+    "target": null,
+    "mcp_server": null
+  },
+  "outcome": {
+    "status": "ok",
+    "duration_ms": 9,
+    "error": null
+  },
+  "privacy": {
+    "content_captured": false,
+    "redactions": 0,
+    "detector_hits": []
+  },
+  "content": {
+    "tool_input": {
+      "description": "lorem ipsum dolor sit amet ",
+      "prompt": "lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor lorem ipsum dolor sit ",
+      "subagent_type": "Explore"
+    }
+  },
+  "provider_data": {
+    "cwd": "/home/user/projects/session-test",
+    "hook_event_name": "PostToolUse",
+    "permission_mode": "auto",
+    "transcript_path": "/home/user/.claude/projects/-home-user-projects/56630622-6b22-4cd3-8d1b-3c45b0ba2074.jsonl"
+  }
+}

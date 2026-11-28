@@ -110,6 +110,10 @@ type Envelope struct {
 	// Content is only persisted when content capture is enabled.
 	Content      *Content       `json:"content,omitempty"`
 	ProviderData map[string]any `json:"provider_data"`
+
+	// Output is raw tool output, carried only so that it can be scanned. It is
+	// never encoded.
+	Output []byte `json:"-"`
 }
 
 // Provider is the assistant that produced the event.

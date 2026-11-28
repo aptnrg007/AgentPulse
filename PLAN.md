@@ -141,9 +141,9 @@ Counters are incremented only when the event insert actually inserted a row (che
 
 - [x] **1.1 Config and paths.** `internal/config`: resolve `AGENTPULSE_HOME`, load `config.toml` with defaults, reject unknown keys. Initial keys: `[capture] prompts = false, tool_inputs = false`, `[hook] deadline_ms = 250, max_stdin_bytes = 4194304, scan_response_bytes = 262144`, `[sessions] idle_timeout = "2h"`, `[log] level = "info"`. CLI: `agentpulse version`, `agentpulse config show`, `agentpulse config path`.
   - AC: table tests for defaults, overrides, unknown key error, and a bad duration error.
-- [ ] **1.2 Event package.** Types, kind and category constants, ID derivation, `Validate()`, and `docs/event-schema.md` + `internal/event/schema.json` (JSON Schema 2020-12).
+- [x] **1.2 Event package.** Types, kind and category constants, ID derivation, `Validate()`, and `docs/event-schema.md` + `internal/event/schema.json` (JSON Schema 2020-12).
   - AC: round-trip test. ID derivation is deterministic. Every fixture-derived envelope validates against schema.json (pick a small validator library or a hand-written check; ask before adding a dependency).
-- [ ] **1.3 Claude adapter.** `provider/claude`: decode the payload into typed structs that tolerate unknown fields. `Normalize(payload []byte, receivedAt time.Time) (event.Envelope, error)`. Pure: no I/O, no clock.
+- [x] **1.3 Claude adapter.** `provider/claude`: decode the payload into typed structs that tolerate unknown fields. `Normalize(payload []byte, receivedAt time.Time) (event.Envelope, error)`. Pure: no I/O, no clock.
   - AC: golden test per fixture (`testdata/…/*.json` → `*.golden.json`). Unknown hook names give `provider.unknown`. `FuzzNormalize` runs 30 s without panics.
 - [ ] **1.4 Privacy.** `privacy.Scan(s string) []Hit` and `privacy.Redact(s string) (string, int)`.
   - Detectors: AWS access key ID, AWS secret in assignment context, GitHub tokens (ghp_, gho_, ghs_, github_pat_), Slack tokens, Stripe keys, Google API key, OpenAI/Anthropic-style keys (`sk-…`, `sk-ant-…`), JWTs, PEM private key blocks, DB URLs with an inline password (`postgres://u:p@`), generic `password|secret|token|api_key = <value>` with an entropy threshold. Write the rules in Go with clear IDs (`secret.aws_access_key`, …).

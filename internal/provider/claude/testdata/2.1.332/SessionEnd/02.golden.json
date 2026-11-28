@@ -1,0 +1,31 @@
+{
+  "spec": "agentpulse.event/v0",
+  "id": "evt_01m8gjjy9ry2kknzscrxqg3h06",
+  "time": "2026-11-28T07:58:15.864Z",
+  "provider": {
+    "name": "claude_code",
+    "version": null
+  },
+  "session_id": "claude_code:63b2f316-1c86-40cc-88ce-add3f4539138",
+  "project": null,
+  "kind": "session.ended",
+  "correlation": {
+    "prompt_id": "f12dc3ad-a035-4c87-83f4-9f1580d8345a",
+    "tool_use_id": null,
+    "agent_id": null,
+    "agent_type": null
+  },
+  "tool": null,
+  "outcome": null,
+  "privacy": {
+    "content_captured": false,
+    "redactions": 0,
+    "detector_hits": []
+  },
+  "provider_data": {
+    "cwd": "/home/user/projects/session-test",
+    "hook_event_name": "SessionEnd",
+    "reason": "clear",
+    "transcript_path": "/home/user/.claude/projects/-home-user-projects-session-test/63b2f316-1c86-40cc-88ce-add3f4539138.jsonl"
+  }
+}

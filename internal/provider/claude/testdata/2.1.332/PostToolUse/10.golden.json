@@ -1,0 +1,46 @@
+{
+  "spec": "agentpulse.event/v0",
+  "id": "evt_andlvykzmyy2sbzxarehy2lv5j",
+  "time": "2026-11-28T07:14:03.213Z",
+  "provider": {
+    "name": "claude_code",
+    "version": null
+  },
+  "session_id": "claude_code:56630622-6b22-4cd3-8d1b-3c45b0ba2074",
+  "project": null,
+  "kind": "tool.completed",
+  "correlation": {
+    "prompt_id": "0206f85a-68e9-4921-af39-29cb19c45ff1",
+    "tool_use_id": "toolu_01W35Y78JbGznMe3tadATHyU",
+    "agent_id": null,
+    "agent_type": null
+  },
+  "tool": {
+    "name": "Bash",
+    "category": "shell",
+    "target": "touch /home/user/session-test-deny-me.txt",
+    "mcp_server": null
+  },
+  "outcome": {
+    "status": "ok",
+    "duration_ms": 43,
+    "error": null
+  },
+  "privacy": {
+    "content_captured": false,
+    "redactions": 0,
+    "detector_hits": []
+  },
+  "content": {
+    "tool_input": {
+      "command": "touch /home/user/session-test-deny-me.txt",
+      "description": "lorem ipsum dolor sit amet consectetu"
+    }
+  },
+  "provider_data": {
+    "cwd": "/home/user/projects/session-test",
+    "hook_event_name": "PostToolUse",
+    "permission_mode": "auto",
+    "transcript_path": "/home/user/.claude/projects/-home-user-projects/56630622-6b22-4cd3-8d1b-3c45b0ba2074.jsonl"
+  }
+}
