@@ -338,10 +338,8 @@ func TestQueries(t *testing.T) {
 
 func TestSpool(t *testing.T) {
 	home := t.TempDir()
-	var events []event.Envelope
 	for i := range 300 { // enough to rotate
 		e := ev("a", event.ToolStarted, i)
-		events = append(events, e)
 		if err := AppendSpool(home, e); err != nil {
 			t.Fatal(err)
 		}
