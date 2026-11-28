@@ -51,6 +51,9 @@ Usage arrives only while `serve` is running, from sessions started after the ins
 | `events list [--session] [--kind] [--since] [--limit] [--json]` | Raw events |
 | `status` | Store anything waiting in the spool and summarize |
 | `doctor` | Check that recording works, with a fix for each problem |
+| `security scan` | Run the rules over what is recorded (stored commands and paths only) |
+| `security findings list [--status] [--severity] [--session] [--since]` | Findings, most severe first |
+| `security findings ack\|dismiss\|reopen <id>` | Triage a finding |
 | `config show`, `config path` | The effective configuration and its file |
 
 `install` backs the settings file up (`<file>.agentpulse-bak.<time>`, last five kept) before changing it. `--dry-run` shows the change as a diff.

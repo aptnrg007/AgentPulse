@@ -23,7 +23,7 @@ func New() *cobra.Command {
 		CompletionOptions: cobra.CompletionOptions{DisableDefaultCmd: true},
 	}
 	root.AddCommand(versionCmd(), configCmd(), installCmd(), uninstallCmd(),
-		sessionsCmd(), eventsCmd(), statusCmd(), doctorCmd(), serveCmd())
+		sessionsCmd(), eventsCmd(), statusCmd(), doctorCmd(), serveCmd(), securityCmd())
 	return root
 }
 
