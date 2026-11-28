@@ -20,7 +20,8 @@ type command struct {
 	name string // base name of the program
 	args []string
 	// source is the text of the command as written.
-	source string
+	source   string
+	pipeline string // the whole pipeline it is part of, if any
 	// upstream names the programs piped into it, and upstreamArgs their
 	// arguments.
 	upstream, upstreamArgs []string
@@ -47,6 +48,7 @@ func parseDepth(script string, depth int) []command {
 	upstream := map[*syntax.CallExpr][]*syntax.CallExpr{}
 	input := map[*syntax.CallExpr]string{}
 	redirects := map[*syntax.CallExpr][]string{}
+	pipeline := map[*syntax.CallExpr]string{}
 	var calls []*syntax.CallExpr
 	syntax.Walk(file, func(node syntax.Node) bool {
 		switch n := node.(type) {
@@ -67,6 +69,10 @@ func parseDepth(script string, depth int) []command {
 				from := callsIn(n.X)
 				for _, to := range callsIn(n.Y) {
 					upstream[to] = append(upstream[to], from...)
+					// The outermost pipe is visited first: it is the whole one.
+					if pipeline[to] == "" {
+						pipeline[to] = source(script, n)
+					}
 				}
 			}
 		case *syntax.CallExpr:
@@ -84,7 +90,7 @@ func parseDepth(script string, depth int) []command {
 			continue
 		}
 		c := command{name: name, args: args, input: input[call], redirects: redirects[call],
-			source: source(script, call)}
+			source: source(script, call), pipeline: pipeline[call]}
 		for _, u := range upstream[call] {
 			if from, fromArgs := unwrap(words(u)); from != "" {
 				c.upstream = append(c.upstream, from)

@@ -65,3 +65,10 @@ td.bad { color: var(--bad); }
 .status.abandoned { color: var(--text-secondary); }
 .inline { display: flex; flex-wrap: wrap; gap: 16px; list-style: none; padding: 0; margin: 0; }
 details summary { cursor: pointer; color: var(--text-secondary); margin: 8px 0; }
+.severity { font-weight: 600; }
+.severity::before { content: "▲ "; }
+.severity.critical::before { content: "◆ "; color: #dc3c3d; }
+.severity.high::before { color: #f18a59; }
+.severity.medium::before { color: var(--warn); }
+.severity.low::before, .severity.info::before { content: "● "; color: var(--text-secondary); }
+td.wrap { white-space: normal; overflow-wrap: anywhere; min-width: 260px; }

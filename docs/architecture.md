@@ -25,8 +25,10 @@ Claude Code ──telemetry (OTLP/HTTP)──▶ serve :4318 ──▶ SQLite �
 3. `privacy.Apply`: redact, drop content that is not captured, scan and discard
    tool output. Nothing is written before this step, and the store rejects an
    envelope that skipped it.
-4. `store.Ingest`: one transaction for the project, session, event and counters.
-5. If time remains, replay one spool file.
+4. `security`: findings from the input as it was before redaction, stored only
+   redacted. A failure here never costs the event.
+5. `store.Ingest`: one transaction for the project, session, event and counters.
+6. If time remains, replay one spool file.
 
 It always exits 0 and writes nothing to stdout. It has `deadline_ms` in total and
 keeps part of that back: if the database has not accepted the event by then, the
@@ -46,6 +48,7 @@ nothing. That makes replaying the spool safe.
 | `internal/provider/claude` | payload adapter, settings install and uninstall, fixtures |
 | `internal/store` | SQLite, migrations, queries, spool |
 | `internal/hook` | the hot path |
+| `internal/security` | rules, shell parsing and findings |
 | `internal/server` | `serve`: telemetry receiver, JSON API, event stream, embedded dashboard |
 | `internal/usage` | rollups, price table and estimates |
 | `web/` | the dashboard (React, built into `internal/server/dist`) |

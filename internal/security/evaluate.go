@@ -144,7 +144,7 @@ func (e *Engine) Findings(ev event.Envelope, in Input, c Context) []event.Findin
 			f.command(in.Target, cwd)
 		case event.FileRead, event.FileWrite:
 			for _, r := range e.sensitive(in.Target, cwd, c.UserDir, f.applies) {
-				f.add(r, r.Severity, sourcePath, "", t.Name+" "+in.Target)
+				f.add(r, r.Severity, sourcePath, "", t.Name+" "+relative(in.Target, cwd))
 			}
 			f.written(in.Written)
 		}
@@ -185,6 +185,15 @@ func (f *finder) add(r *Rule, severity Severity, source, subject, evidence strin
 		Fingerprint: fingerprint, Rule: r.ID, Category: string(r.Category), Severity: string(severity),
 		Source: source, Evidence: clean(evidence),
 	})
+}
+
+// relative drops the working directory from a path inside it, so that evidence
+// shows the part that matters.
+func relative(target, cwd string) string {
+	if rest, ok := strings.CutPrefix(target, cwd+"/"); ok && cwd != "" {
+		return rest
+	}
+	return target
 }
 
 // clean redacts evidence and then shortens it: in that order, so that no part
@@ -243,7 +252,8 @@ func (f *finder) secrets() {
 	where := "prompt"
 	informational := false
 	if t := f.event.Tool; t != nil {
-		where = t.Name + " " + string(t.Target)
+		cwd, _ := f.event.ProviderData["cwd"].(string)
+		where = t.Name + " " + relative(string(t.Target), cwd)
 		// Writing a file that holds the shape of a secret, such as a test
 		// fixture, is not using one.
 		informational = t.Category == event.FileWrite

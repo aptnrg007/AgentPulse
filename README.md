@@ -2,7 +2,7 @@
 
 Local-first observability, analytics, and security monitoring for AI coding assistants. Track usage, execution activity, costs, and security risks. Claude Code is the first provider.
 
-**Status:** pre-release. Sessions, tool activity, token usage and cost estimates are recorded and readable from the command line and a local dashboard. Security findings are not built yet; see [PLAN.md](PLAN.md). Linux and macOS only; so far tried on Linux (WSL2) with Claude Code 2.1.332.
+**Status:** pre-release. Sessions, tool activity, token usage, cost estimates and security findings are recorded and readable from the command line and a local dashboard. Findings are pattern matches, not protection: nothing is blocked; see [PLAN.md](PLAN.md). Linux and macOS only; so far tried on Linux (WSL2) with Claude Code 2.1.332.
 
 ## Quick start
 
@@ -57,6 +57,12 @@ Usage arrives only while `serve` is running, from sessions started after the ins
 | `config show`, `config path` | The effective configuration and its file |
 
 `install` backs the settings file up (`<file>.agentpulse-bak.<time>`, last five kept) before changing it. `--dry-run` shows the change as a diff.
+
+## Security findings
+
+The hook checks each tool call and prompt for dangerous commands, access to sensitive files and exposed secrets. The rules are TOML in [internal/security/rules](internal/security/rules); put your own in `~/.agentpulse/rules/*.toml`, where a rule with an existing `id` replaces it.
+
+Known limits: only a shell command counts as running something; a forced push that names no branch is not flagged; neither is `--force-with-lease`; a command that does not parse is skipped.
 
 ## Configuration
 

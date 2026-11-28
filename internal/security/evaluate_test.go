@@ -141,6 +141,13 @@ func TestFingerprints(t *testing.T) {
 	}
 }
 
+func TestEvidencePathsAreRelative(t *testing.T) {
+	ev, _ := evaluate(t, "PreToolUse", "Read", map[string]any{"file_path": "/w/app/config/.env"}, nil)
+	if got := ev.Findings[0].Evidence; got != "Read config/.env" {
+		t.Errorf("evidence = %q", got)
+	}
+}
+
 func TestEvidenceIsRedactedAndShort(t *testing.T) {
 	long := "rm -rf build_" + strings.Repeat("é", 300)
 	ev, _ := evaluate(t, "PreToolUse", "Bash", map[string]any{"command": long}, nil)

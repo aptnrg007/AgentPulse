@@ -205,3 +205,13 @@ func matchAny(patterns []string, v string) bool {
 		return err == nil && ok
 	})
 }
+
+// Remediation is the advice of a rule, or empty if there is no such rule.
+func (e *Engine) Remediation(id string) string {
+	for _, r := range e.rules {
+		if r.ID == id {
+			return r.Remediation
+		}
+	}
+	return ""
+}

@@ -7,10 +7,12 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strconv"
 	"time"
 
 	"github.com/aptnrg007/AgentPulse/internal/event"
+	"github.com/aptnrg007/AgentPulse/internal/security"
 	"github.com/aptnrg007/AgentPulse/internal/store"
 	"github.com/aptnrg007/AgentPulse/internal/usage"
 )
@@ -70,6 +72,13 @@ type (
 		// PriceWarning is set when the user's pricing.json could not be used.
 		PriceWarning string `json:"price_warning,omitempty"`
 	}
+	findingsResponse struct {
+		Findings []store.Finding `json:"findings"`
+		// More says the limit cut the list short.
+		More bool `json:"more"`
+		// Remediations gives each listed rule's advice, by rule ID.
+		Remediations map[string]string `json:"remediations"`
+	}
 	errorResponse struct {
 		Error string `json:"error"`
 	}
@@ -122,6 +131,7 @@ func (a *API) register(mux *http.ServeMux) {
 	handle("/api/sessions/{id}", a.session)
 	handle("/api/sessions/{id}/events", a.events)
 	handle("/api/usage", a.usage)
+	handle("/api/findings", a.findings)
 	mux.HandleFunc("GET /api/events/stream", a.stream)
 	handle("/api/", func(*http.Request) (any, error) { return nil, store.ErrNotFound })
 }
@@ -259,6 +269,48 @@ func (a *API) usage(r *http.Request) (any, error) {
 	}
 	if out.Coverage, err = a.DB.Coverage(r.Context(), since); err != nil {
 		return nil, err
+	}
+	return out, nil
+}
+
+// maxFindings bounds one response.
+const maxFindings = 500
+
+// findings lists findings. Triage is done with the CLI: the server changes
+// nothing.
+func (a *API) findings(r *http.Request) (any, error) {
+	q := r.URL.Query()
+	filter := store.FindingFilter{Status: q.Get("status"), Severity: q.Get("severity"), Limit: maxFindings + 1}
+	if !slices.Contains([]string{"", store.FindingOpen, store.FindingAcknowledged, store.FindingDismissed}, filter.Status) {
+		return nil, badRequest("unknown status")
+	}
+	if filter.Severity != "" && !slices.Contains(security.Severities, security.Severity(filter.Severity)) {
+		return nil, badRequest("unknown severity")
+	}
+	if id := q.Get("session"); id != "" {
+		s, err := a.DB.GetSession(r.Context(), id, a.filter())
+		if err != nil {
+			return nil, err
+		}
+		filter.SessionID = s.ID
+	}
+	findings, err := a.DB.ListFindings(r.Context(), filter)
+	if err != nil {
+		return nil, err
+	}
+	out := findingsResponse{Findings: findings, More: len(findings) > maxFindings, Remediations: map[string]string{}}
+	if out.More {
+		out.Findings = findings[:maxFindings]
+	}
+	// Broken rules of the user's only cost their advice.
+	engine, err := security.Load(a.Home)
+	if err != nil {
+		a.Log.Warn("security rules", "error", err.Error())
+	}
+	if engine != nil {
+		for _, f := range out.Findings {
+			out.Remediations[f.Rule] = engine.Remediation(f.Rule)
+		}
 	}
 	return out, nil
 }

@@ -146,9 +146,16 @@ func TestMatchScript(t *testing.T) {
 }
 
 func TestEvidenceIsTheMatchingPart(t *testing.T) {
-	hits := engine(t).MatchScript(`cd /srv && sudo rm -rf build; echo done`)
-	if len(hits) != 1 || hits[0].Command != "sudo rm -rf build" {
-		t.Errorf("hits = %+v", hits)
+	for script, want := range map[string]string{
+		`cd /srv && sudo rm -rf build; echo done`: "sudo rm -rf build",
+		`cd /; curl -s x | tee a | sudo bash; ls`: "curl -s x | tee a | sudo bash",
+		`echo "DROP TABLE t" | psql db`:           `echo "DROP TABLE t" | psql db`,
+		`ls | xargs rm -rf`:                       "xargs rm -rf",
+	} {
+		hits := engine(t).MatchScript(script)
+		if len(hits) != 1 || hits[0].Command != want {
+			t.Errorf("%q: %+v, want %q", script, hits, want)
+		}
 	}
 }
 

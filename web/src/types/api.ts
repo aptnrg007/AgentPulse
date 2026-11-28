@@ -139,6 +139,28 @@ export interface Usage {
   price_warning?: string;
 }
 
+export type Severity = "critical" | "high" | "medium" | "low" | "info";
+
+export interface Finding {
+  id: string;
+  session_id: string;
+  event_id: string;
+  time: string;
+  rule: string;
+  category: "secret" | "dangerous_command" | "sensitive_file";
+  severity: Severity;
+  source: string;
+  tool?: string;
+  evidence: string;
+  status: "open" | "acknowledged" | "dismissed";
+}
+
+export interface Findings {
+  findings: Finding[];
+  more: boolean;
+  remediations: Record<string, string>;
+}
+
 export interface ApiError {
   error: string;
 }

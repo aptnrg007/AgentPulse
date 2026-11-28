@@ -168,6 +168,42 @@ type sessionResponseCheck struct {
 	Usage   usage.Report
 }
 
+func TestFindingsAPI(t *testing.T) {
+	db, get, _ := apiServer(t)
+	e, err := claude.Normalize([]byte(`{"session_id":"aaa","hook_event_name":"PreToolUse","tool_name":"Bash",
+		"tool_use_id":"f","tool_input":{"command":"x"}}`), seedTime)
+	if err != nil {
+		t.Fatal(err)
+	}
+	privacy.Apply(&e, privacy.Policy{})
+	e.Findings = []event.Finding{
+		{Fingerprint: "f1", Rule: "cmd.kubectl_delete", Category: "dangerous_command", Severity: "high", Source: "command", Evidence: "<b>x</b>"},
+		{Fingerprint: "f2", Rule: "gone", Category: "secret", Severity: "low", Source: "secret", Evidence: "y"},
+	}
+	if err := db.Ingest(context.Background(), e); err != nil {
+		t.Fatal(err)
+	}
+	var got findingsResponse
+	if code := get("/api/findings", &got); code != 200 || len(got.Findings) != 2 || got.Findings[0].ID != "f1" ||
+		got.Remediations["cmd.kubectl_delete"] == "" || got.Remediations["gone"] != "" || got.More {
+		t.Errorf("%d %+v", code, got)
+	}
+	get("/api/findings?severity=low&status=open&session=aaa", &got)
+	if len(got.Findings) != 1 || got.Findings[0].ID != "f2" {
+		t.Errorf("filtered = %+v", got.Findings)
+	}
+	get("/api/findings?status=dismissed", &got)
+	if got.Findings == nil || len(got.Findings) != 0 {
+		t.Errorf("none = %+v", got.Findings)
+	}
+	for path, want := range map[string]int{"/api/findings?status=x": 400, "/api/findings?severity=x": 400,
+		"/api/findings?session=nope": 404} {
+		if code := get(path, &errorResponse{}); code != want {
+			t.Errorf("%s: %d", path, code)
+		}
+	}
+}
+
 func TestStream(t *testing.T) {
 	db, _, base := apiServer(t)
 	open := func(lastID string) (*bufio.Scanner, func()) {
@@ -247,7 +283,7 @@ func TestTypeScriptNamesEveryKey(t *testing.T) {
 		}
 	}
 	for _, v := range []any{overviewResponse{}, sessionsResponse{}, sessionResponse{}, eventsResponse{},
-		usageResponse{}, errorResponse{}} {
+		usageResponse{}, findingsResponse{}, errorResponse{}} {
 		walk(reflect.TypeOf(v))
 	}
 	// store.Session writes itself, so its keys are checked from its output.

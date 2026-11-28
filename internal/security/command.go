@@ -110,7 +110,12 @@ func (e *Engine) MatchScript(script string) []CommandHit {
 			})
 			if !superseded && !seen[r.ID] {
 				seen[r.ID] = true
-				hits = append(hits, CommandHit{Rule: r, Command: c.source})
+				shown := c.source
+				// A rule about what is piped in is only clear with the pipe.
+				if c.pipeline != "" && (len(r.Command.Upstream) > 0 || r.Command.text != nil) {
+					shown = c.pipeline
+				}
+				hits = append(hits, CommandHit{Rule: r, Command: shown})
 			}
 		}
 	}
