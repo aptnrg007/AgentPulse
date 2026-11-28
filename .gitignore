@@ -1,2 +1,5 @@
 bin/
 *.db
+web/node_modules/
+internal/server/dist/*
+!internal/server/dist/.keep

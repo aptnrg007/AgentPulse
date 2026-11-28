@@ -2,12 +2,15 @@
 package privacy
 
 import (
+	"bytes"
 	"cmp"
+	"encoding/base64"
 	"math"
 	"regexp"
 	"slices"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 )
 
 // Hit is one secret found in a string. Start and End delimit the secret itself,
@@ -37,6 +40,9 @@ type rule struct {
 	// reach bytes of the anchor. Checking is much cheaper than matching.
 	needs string
 	reach int
+	// window, if set, bounds how far the pattern may look. It keeps patterns
+	// that search along a command line from taking quadratic time.
+	window int
 	// accept, if set, filters matches by the secret.
 	accept func(secret string) bool
 }
@@ -88,6 +94,48 @@ var rules = []rule{
 	{id: "secret.assignment", anchors: []string{"--password", "--token", "--secret", "--api-key", "--apikey"},
 		pattern: re(`--[A-Za-z-]{1,20}[ \t]+(?:\\?["'])?([^\s"'\\,;&<>-][^\s"'\\,;&<>]{7,})`),
 		accept:  func(secret string) bool { return looksRandom(secret) }},
+	// Passwords given to particular commands. These need not look random: the
+	// position says what they are.
+	{id: "secret.curl_user", anchors: []string{"curl"}, word: true, needs: ":", reach: 1024, window: 1024,
+		pattern: re(`curl\b[^\n|;]*?[ \t](?:-[A-Za-z]*u[ \t]*|--user(?:=|[ \t]+))["']?[^\s:"'$]*:([^\s"']+)`),
+		accept:  func(secret string) bool { return !isPlaceholder(secret) }},
+	{id: "secret.basic_auth", anchors: []string{"basic "}, word: true,
+		pattern: re(`(?i:basic) +([A-Za-z0-9+/]{4,}={0,2})`),
+		accept:  isUserPassword},
+	{id: "secret.mysql_password", anchors: []string{"mysql", "mariadb"}, word: true, needs: "p", reach: 512, window: 512,
+		// Joined to the flag: after a space comes the database name.
+		pattern: re(`(?:mysql(?:dump|admin|import)?|mariadb(?:-dump)?)(?:[ \t][^\n|;&]*?)?[ \t]-p["']?([^\s"']+)`),
+		accept:  func(secret string) bool { return !isPlaceholder(secret) }},
+	{id: "secret.sshpass", anchors: []string{"sshpass"}, word: true, window: 512,
+		pattern: re(`sshpass[ \t]+(?:-v[ \t]+)?-p[ \t]*["']?([^\s"']+)`),
+		accept:  func(secret string) bool { return !isPlaceholder(secret) }},
+	{id: "secret.env_password", anchors: []string{"_pass", "_pwd", "password"}, needs: "=", reach: 24,
+		// Upper case only: these are environment variables, not code.
+		pattern: re(`(?:_PASS|_PWD|PASSWORD)=["']?([^\s"'\\;&|<>]{3,})`),
+		accept:  isEnvValue},
+}
+
+// isUserPassword reports base64 that decodes to "user:password".
+func isUserPassword(v string) bool {
+	data, err := base64.StdEncoding.DecodeString(v)
+	if err != nil {
+		data, err = base64.RawStdEncoding.DecodeString(v)
+	}
+	return err == nil && utf8.Valid(data) && bytes.IndexByte(data, ':') >= 0 &&
+		bytes.IndexFunc(data, func(r rune) bool { return !unicode.IsPrint(r) }) < 0
+}
+
+// isEnvValue rules out references, paths and switches.
+func isEnvValue(v string) bool {
+	if isPlaceholder(v) || strings.ContainsAny(v, "()") || v == "true" || v == "false" {
+		return false
+	}
+	for _, prefix := range []string{"/", "./", "../", "~/"} {
+		if strings.HasPrefix(v, prefix) {
+			return false
+		}
+	}
+	return strings.ContainsFunc(v, unicode.IsLetter)
 }
 
 // redactedMark starts the replacement text, so redacted text is not hit again.
@@ -181,7 +229,11 @@ func (r *rule) match(s string, at int) (Hit, bool) {
 	if r.needs != "" && !strings.ContainsAny(s[at:min(len(s), at+r.reach)], r.needs) {
 		return Hit{}, false
 	}
-	m := r.pattern.FindStringSubmatchIndex(s[at:])
+	text := s[at:]
+	if r.window > 0 && len(text) > r.window {
+		text = text[:r.window]
+	}
+	m := r.pattern.FindStringSubmatchIndex(text)
 	if m == nil {
 		return Hit{}, false
 	}

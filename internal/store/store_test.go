@@ -93,7 +93,7 @@ func TestOpenAndMigrations(t *testing.T) {
 	ingest(t, s, ev("a", event.SessionStarted, 0))
 
 	for pragma, want := range map[string]string{
-		"journal_mode": "wal", "busy_timeout": "2000", "foreign_keys": "1", "user_version": "1",
+		"journal_mode": "wal", "busy_timeout": "2000", "foreign_keys": "1", "user_version": "5",
 	} {
 		var got string
 		if err := s.db.QueryRow("PRAGMA " + pragma).Scan(&got); err != nil || got != want {
@@ -117,6 +117,24 @@ func TestOpenAndMigrations(t *testing.T) {
 	}
 	if _, err := Open(context.Background(), filepath.Join(home, DBFile)); err == nil || !strings.Contains(err.Error(), "newer") {
 		t.Errorf("opening a newer schema: %v", err)
+	}
+}
+
+func TestUpgradeFromTheFirstSchema(t *testing.T) {
+	home := t.TempDir()
+	s := openStore(t, home)
+	ingest(t, s, ev("a", event.SessionStarted, 0))
+	for _, q := range []string{"DROP TABLE api_requests", "DROP TRIGGER search_event_added",
+		"DROP TRIGGER search_finding_added", "DROP TRIGGER search_event_removed",
+		"DROP TRIGGER search_finding_removed", "DROP TABLE search_index", "DROP TABLE findings",
+		"ALTER TABLE sessions DROP COLUMN git_root", "PRAGMA user_version = 1"} {
+		if _, err := s.db.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	upgraded := openStore(t, home)
+	if count(t, upgraded, "events") != 1 || count(t, upgraded, "api_requests") != 0 {
+		t.Error("upgrade lost data")
 	}
 }
 
@@ -231,6 +249,34 @@ func TestIngestOrderDoesNotMatter(t *testing.T) {
 	}
 }
 
+func TestSessionCommits(t *testing.T) {
+	at := func(root, head string) func(*event.Envelope) {
+		return func(e *event.Envelope) { e.ProviderData["git_root"], e.ProviderData["git_head"] = root, head }
+	}
+	start := ev("a", event.SessionStarted, 0, at("/r", "c1"))
+	turn1 := ev("a", event.TurnCompleted, 1, at("/r", "c2"))
+	turn2 := ev("a", event.TurnCompleted, 2, at("/r", "c3"))
+	elsewhere := ev("a", event.TurnCompleted, 3, at("/other", "x"))
+	resume := ev("a", event.SessionStarted, 4, at("/r", "c9"))
+	for name, order := range map[string][]event.Envelope{
+		"in order": {start, turn1, turn2, elsewhere, resume},
+		"reversed": {resume, elsewhere, turn2, turn1, start},
+	} {
+		s := openStore(t, t.TempDir())
+		ingest(t, s, order...)
+		got := session(t, s, "a")
+		if got.GitRoot != "/r" || got.GitHeadStart != "c1" || got.GitHeadEnd != "c3" {
+			t.Errorf("%s: %q %q %q", name, got.GitRoot, got.GitHeadStart, got.GitHeadEnd)
+		}
+	}
+	// Recording that began part way through has no start to compare from.
+	s := openStore(t, t.TempDir())
+	ingest(t, s, turn1)
+	if got := session(t, s, "a"); got.GitRoot != "" || got.GitHeadEnd != "" {
+		t.Errorf("%+v", got)
+	}
+}
+
 func TestSessionWithoutStartEndOrModel(t *testing.T) {
 	s := openStore(t, t.TempDir())
 	ingest(t, s, ev("a", event.PromptSubmitted, 0))
@@ -321,6 +367,9 @@ func TestQueries(t *testing.T) {
 	}{
 		{SessionFilter{}, "bbb/ended aaa2/active aaa1/abandoned"},
 		{SessionFilter{Project: "alpha"}, "bbb/ended aaa1/abandoned"},
+		{SessionFilter{Search: "W/BET"}, "aaa2/active"},
+		{SessionFilter{Search: "aaa"}, "aaa2/active aaa1/abandoned"},
+		{SessionFilter{Search: "%"}, ""},
 		{SessionFilter{Project: "/w/beta"}, "aaa2/active"},
 		{SessionFilter{Since: base.Add(100 * time.Second)}, "bbb/ended aaa2/active"},
 		{SessionFilter{Status: StatusAbandoned}, "aaa1/abandoned"},

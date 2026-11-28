@@ -213,3 +213,89 @@ Also observed in headless mode:
 - `session.ended` had `reason: other`.
 - No model was recorded for the session. Whether SessionStart omits it in headless
   mode has not been checked.
+
+## M2 telemetry check
+
+One headless run (`claude -p --model haiku --settings <file>`), Claude Code
+2.1.332, with the `env` block written by `install --usage`, against
+`agentpulse serve`:
+
+- The logs-specific variables work; the generic endpoint variable is not needed.
+- `--settings` loads both hooks and `env`.
+- 5 `api_request` events were stored. Their totals equalled Claude Code's own
+  report for the run (`--output-format json`) exactly: 10 input, 1,008 output,
+  101,262 cache read and 14,263 cache write tokens, and $0.00437022.
+- `query_source` was `sdk` in headless mode.
+- This compares with the headless report, not with `/cost` in an interactive
+  session.
+
+Documented, not tested: Claude Code ignores the telemetry exporter variables in a
+repository's `.claude/settings.json` and `settings.local.json`.
+
+A second headless run, with a foreground Explore subagent, compared
+`/api/usage` with Claude Code's report: all four token totals differed by 0.00%
+(8 input, 1,211 output, 45,044 cache read, 29,814 cache write over 4 requests),
+and both cost estimates equalled the reported $0.00583094. Haiku only; the
+session again had no model in the sessions table.
+
+**Interactive `/cost` (M2 acceptance).** A new interactive session on
+2026-11-28, `serve` running, settings installed with `install --usage`. Run by
+the user; stored rows compared with the pasted `/cost` output.
+
+| | `/cost` | Stored |
+| --- | --- | --- |
+| Sonnet input / output | 518 / 254 | 518 / 254 |
+| Sonnet cache read / write | 167.8k / 14.8k | 167,802 / 14,843 |
+| Sonnet cost | $0.0797 | $0.0797282 |
+| Haiku input / output / cost | 1.2k / 13 / $0.0001 | 1,163 / 13 / $0.0001228 |
+| Total cost | $0.0799 | $0.0798510 |
+
+Equal to the precision `/cost` prints, so within the 1% required. The pricing
+table gave the same $0.0798510. Telemetry included the `generate_session_title`
+and `prompt_suggestion` requests as well as 4 main-thread ones. One short session
+without subagents.
+
+Also from this setup: a session resumed after install picked up both the hooks
+and the telemetry settings, and had no model in the sessions table although
+telemetry reported one.
+
+## M3 measurements
+
+With security rules in the hook, `scripts/bench-hook.sh` over 1000 runs: p50
+10.3 ms, p95 11.5 ms, **p99 13.0 ms** (11.6 ms before M3's rules).
+
+## M3 live check
+
+One headless Haiku session (Claude Code 2.1.332, default capture settings) in a
+temporary repository: it read a planted `.env`, ran
+`git push --force origin main` against a local bare remote, and wrote the same
+strings to a fixture file.
+
+- Findings: `cmd.git_force_push_main` (high), `file.env` (medium),
+  `secret.exposed` (high) and `secret.assignment` (medium) from the Read; the
+  command and both secrets again at **info** from the Write.
+- Neither planted secret appeared in any file under `AGENTPULSE_HOME`; the hook
+  log was empty.
+- `security scan` afterwards added nothing.
+- Claude's own reply repeated both secrets. AgentPulse does not store replies,
+  but Claude Code's transcript holds them.
+
+## M4 measurements
+
+Recording the commit runs `git rev-parse` in SessionStart and Stop hooks only,
+bounded by 60 ms. Over 300 runs each in this repository (small, on ext4): Stop
+p50 12.5 ms, p99 15.4 ms; PostToolUse p50 10.1 ms, p99 12.1 ms. A large repository
+or one on a slow filesystem has not been measured; if git exceeds the bound, the
+event is recorded without a commit.
+
+With the search index (migration 0005): p99 12.8 ms over 1000 runs, and 21.0 ms
+with a 256 KB response, much the same as before it.
+
+## M4 live check
+
+One headless Haiku session (Claude Code 2.1.332) in a temporary repository. The
+start and end commits were recorded; the dashboard API showed the committed
+change and the uncommitted one separately, and listed the untracked file by name.
+Claude combined `git add`, `git commit` and `git push --force origin main` into
+one command, and the force push inside it was found, with outcome `ran`. The
+planted token appeared in no file under the data directory.

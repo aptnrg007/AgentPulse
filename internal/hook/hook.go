@@ -18,8 +18,10 @@ import (
 
 	"github.com/aptnrg007/AgentPulse/internal/config"
 	"github.com/aptnrg007/AgentPulse/internal/event"
+	"github.com/aptnrg007/AgentPulse/internal/gitrepo"
 	"github.com/aptnrg007/AgentPulse/internal/privacy"
 	"github.com/aptnrg007/AgentPulse/internal/provider/claude"
+	"github.com/aptnrg007/AgentPulse/internal/security"
 	"github.com/aptnrg007/AgentPulse/internal/store"
 )
 
@@ -30,6 +32,8 @@ const (
 	replayMinimum = 100 * time.Millisecond
 	// tailBytes is how much of the end of an oversized payload is kept.
 	tailBytes = 4 << 10
+	// gitTimeout bounds asking git for the current commit.
+	gitTimeout = 60 * time.Millisecond
 )
 
 // normalize is replaced in tests.
@@ -123,6 +127,7 @@ func (h *handler) process(ctx context.Context, stdin io.Reader, ready chan<- eve
 	if err != nil {
 		return err
 	}
+	h.gitHead(ctx, &e)
 	ready <- e
 
 	db, err := store.Open(ctx, filepath.Join(h.home, store.DBFile))
@@ -147,6 +152,22 @@ func (h *handler) process(ctx context.Context, stdin io.Reader, ready chan<- eve
 		h.log.Error("spool lines could not be stored", "count", result.Rejected)
 	}
 	return err
+}
+
+// gitHead records where the repository is when a session starts and after each
+// turn. Never in tool hooks, which are frequent, nor at session end, which has
+// little time.
+func (h *handler) gitHead(ctx context.Context, e *event.Envelope) {
+	if e.Kind != event.SessionStarted && e.Kind != event.TurnCompleted {
+		return
+	}
+	cwd, _ := e.ProviderData["cwd"].(string)
+	// A slow repository must not cost the event.
+	ctx, cancel := context.WithTimeout(ctx, min(gitTimeout, time.Until(h.deadline)/3))
+	defer cancel()
+	if root, commit, ok := gitrepo.Head(ctx, cwd); ok {
+		e.ProviderData["git_root"], e.ProviderData["git_head"] = root, commit
+	}
 }
 
 // read turns stdin into an envelope that is safe to write.
@@ -179,12 +200,39 @@ func (h *handler) read(stdin io.Reader) (event.Envelope, error) {
 		e.ProviderData["truncated"] = true
 		e.Output = head // scanned for secrets, then discarded
 	}
+	// The rules look at the input as it was; what they keep is redacted.
+	input := security.Capture(e)
 	privacy.Apply(&e, privacy.Policy{
 		Prompts:    h.cfg.Capture.Prompts,
 		ToolInputs: h.cfg.Capture.ToolInputs,
 		ScanBytes:  h.cfg.Hook.ScanResponseBytes,
 	})
+	h.findings(&e, input)
 	return e, nil
+}
+
+// findings adds what the security rules find. Whatever goes wrong here, the
+// event is still recorded.
+func (h *handler) findings(e *event.Envelope, input security.Input) {
+	defer func() {
+		if r := recover(); r != nil {
+			h.log.Error("security rules panicked", "type", fmt.Sprintf("%T", r))
+		}
+	}()
+	engine, err := security.Load(h.home)
+	if err != nil {
+		h.log.Warn("security rules", "error", err.Error())
+	}
+	if engine == nil {
+		return
+	}
+	key, err := security.Key(h.home)
+	if err != nil {
+		h.log.Error("security findings skipped", "error", err.Error())
+		return
+	}
+	userDir, _ := os.UserHomeDir() // without it, ~/ patterns stay unexpanded
+	e.Findings = engine.Findings(*e, input, security.Context{Key: key, UserDir: userDir})
 }
 
 // tailWriter keeps the last tailBytes written to it.

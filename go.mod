@@ -9,6 +9,7 @@ require (
 	go.opentelemetry.io/proto/otlp v1.11.1
 	google.golang.org/protobuf v1.36.12
 	modernc.org/sqlite v1.63.0
+	mvdan.cc/sh/v3 v3.14.1
 )
 
 require (

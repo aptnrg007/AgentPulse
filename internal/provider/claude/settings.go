@@ -254,6 +254,9 @@ type Change struct {
 
 	target string // Path with symlinks resolved
 	info   fs.FileInfo
+	// envKeys, if not nil, replaces the list of env keys install added. An
+	// empty list removes it.
+	envKeys []string
 }
 
 // Empty reports that there is nothing to do.
@@ -290,7 +293,8 @@ func read(path string) (Change, bool, error) {
 }
 
 // PlanInstall works out how to register binary in the settings file at path.
-func PlanInstall(path, binary string) (Change, error) {
+// With a telemetry endpoint it also sets the env variables that export usage.
+func PlanInstall(path, binary, endpoint string) (Change, error) {
 	c, exists, err := read(path)
 	if err != nil {
 		return c, err
@@ -302,6 +306,20 @@ func PlanInstall(path, binary string) (Change, error) {
 	}
 	if c.After, err = installHooks(doc, binary); err != nil {
 		return c, fmt.Errorf("%s: %w", path, err)
+	}
+	if endpoint != "" {
+		after, added, err := installEnv(c.After, endpoint)
+		if err != nil {
+			return c, fmt.Errorf("%s: %w", path, err)
+		}
+		c.After = after
+		if len(added) > 0 {
+			before, err := addedKeys(c.target)
+			if err != nil {
+				return c, err
+			}
+			c.envKeys = slices.Compact(slices.Concat(before, added))
+		}
 	}
 	if !exists {
 		c.After = append(c.After, '\n')
@@ -315,7 +333,18 @@ func PlanUninstall(path string) (Change, error) {
 	if err != nil || !exists {
 		return c, err
 	}
-	if c.After, err = uninstallHooks(c.Before); err != nil {
+	keys, err := addedKeys(c.target)
+	if err != nil {
+		return c, err
+	}
+	doc, err := uninstallEnv(c.Before, keys, DefaultLogsEndpoint)
+	if err != nil {
+		return c, fmt.Errorf("%s: %w", path, err)
+	}
+	if len(keys) > 0 {
+		c.envKeys = []string{}
+	}
+	if c.After, err = uninstallHooks(doc); err != nil {
 		return c, fmt.Errorf("%s: %w", path, err)
 	}
 	if _, err := os.Stat(c.target + createdSuffix); err == nil && !bytes.Equal(c.Before, c.After) {
@@ -350,7 +379,7 @@ func (c Change) Apply() (string, error) {
 		if err := errors.Join(os.Remove(c.target), os.Remove(c.target+createdSuffix)); err != nil {
 			return backup, fmt.Errorf("delete %s: %w", c.Path, err)
 		}
-		return backup, nil
+		return backup, c.saveEnvKeys()
 	}
 
 	tmp, err := os.CreateTemp(filepath.Dir(c.target), ".agentpulse-tmp-*")
@@ -382,7 +411,27 @@ func (c Change) Apply() (string, error) {
 			return backup, fmt.Errorf("mark %s as created: %w", c.Path, err)
 		}
 	}
-	return backup, nil
+	return backup, c.saveEnvKeys()
+}
+
+func (c Change) saveEnvKeys() error {
+	switch {
+	case c.envKeys == nil:
+		return nil
+	case len(c.envKeys) == 0:
+		if err := os.Remove(c.target + envSuffix); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("remove added env keys: %w", err)
+		}
+		return nil
+	}
+	data, err := marshal(c.envKeys)
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(c.target+envSuffix, data, 0o600); err != nil {
+		return fmt.Errorf("save added env keys: %w", err)
+	}
+	return nil
 }
 
 func (c Change) unchanged() error {

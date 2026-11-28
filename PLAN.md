@@ -6,7 +6,7 @@ The first target is narrower: **M1 is done when `agentpulse install claude` foll
 
 Rules: one task at a time, tick it when its acceptance criteria pass, and **stop for review at the end of each milestone** (see CLAUDE.md).
 
-Status: M1 tasks done, awaiting milestone review. M0 recording gaps are still open (see docs/claude-integration.md).
+Status: M4 tasks 4.1–4.3 done and checked in a live session, awaiting milestone review. M2 2.7 deferred. M0 recording gaps are still open (see docs/claude-integration.md).
 
 ---
 
@@ -178,12 +178,12 @@ Counters are incremented only when the event insert actually inserted a row (che
 
 ## M2 — `serve`, usage and dashboard (detailed at the M1 review)
 
-- [ ] 2.1 `agentpulse serve [--port 7777]`: 127.0.0.1 only, random access token printed as a URL, graceful shutdown, spool replay on start.
-- [ ] 2.2 OTLP/HTTP receiver on 127.0.0.1:4318 (`/v1/logs`, `/v1/metrics`, protobuf): map `claude_code.api_request` into the `api_requests` table (migration 0002, keyed by `request_id`) and `claude_code.tool_decision` into `permission.decided` events. Ignore everything else. The event name is in the `event.name` attribute, not the record's `event_name`, and numbers may arrive as strings. A `reject` decision, the only signal for a manual denial, is still unobserved.
-- [ ] 2.3 `install claude --usage` writes the OTel env vars into settings `env` (same surgical editing rules); uninstall removes only those keys. Say that running sessions need a restart before usage is collected.
-- [ ] 2.4 `internal/usage`: daily and weekly rollups by model, project and session. Embedded `pricing.json` (per-model input, output, cache-read and cache-write $/MTok, `source_url`, `effective_date`) with a user override at `$AGENTPULSE_HOME/pricing.json`. Two figures, both labelled: "Claude Code-reported estimate" (sum of `cost_usd`) and "pricing-table estimate". Show coverage: sessions with versus without usage data.
-- [ ] 2.5 JSON API: `/api/overview`, `/api/sessions`, `/api/sessions/:id`, `/api/sessions/:id/events`, `/api/usage`, `/api/events/stream` (SSE). Typed, with a generated TS types file or a hand-kept `web/src/types/api.ts`.
-- [ ] 2.6 `web/`: Overview, Sessions (searchable list), Session detail (timeline with expandable events and filters), Usage (daily chart, model distribution, tokens, estimated cost). Loading, empty and error states. Recharts.
+- [x] 2.1 `agentpulse serve [--port 7777]`: 127.0.0.1 only, random access token printed as a URL, graceful shutdown, spool replay on start.
+- [x] 2.2 OTLP/HTTP receiver on 127.0.0.1:4318 (`/v1/logs`, `/v1/metrics`, protobuf): map `claude_code.api_request` into the `api_requests` table (migration 0002, keyed by `request_id`) and `claude_code.tool_decision` into `permission.decided` events. Ignore everything else. The event name is in the `event.name` attribute, not the record's `event_name`, and numbers may arrive as strings. A `reject` decision, the only signal for a manual denial, is still unobserved.
+- [x] 2.3 `install claude --usage` writes the OTel env vars into settings `env` (same surgical editing rules); uninstall removes only those keys. It uses the logs-specific variables so that other telemetry is not redirected, and refuses `--project`: Claude Code ignores exporter variables in project settings. Say that running sessions need a restart before usage is collected.
+- [x] 2.4 `internal/usage`: daily and weekly rollups by model, project and session. Embedded `pricing.json` (per-model input, output, cache-read and cache-write $/MTok, `source_url`, `effective_date`) with a user override at `$AGENTPULSE_HOME/pricing.json`. Two figures, both labelled: "Claude Code-reported estimate" (sum of `cost_usd`) and "pricing-table estimate". Show coverage: sessions with versus without usage data.
+- [x] 2.5 JSON API: `/api/overview`, `/api/sessions`, `/api/sessions/:id`, `/api/sessions/:id/events`, `/api/usage`, `/api/events/stream` (SSE). Typed, with a generated TS types file or a hand-kept `web/src/types/api.ts`.
+- [x] 2.6 `web/`: Overview, Sessions (searchable list), Session detail (timeline with expandable events and filters), Usage (daily chart, model distribution, tokens, estimated cost). Loading, empty and error states. Recharts.
 - [ ] 2.7 Optional, behind `[usage] transcript_backfill = true`: parse `transcript_path` JSONL for sessions with no OTel data. Rows get `source = 'transcript'` and are labelled in the UI.
 - AC: a week of activity is understandable without the CLI. Token totals match Claude Code's `/cost` within 1% for sessions recorded while `serve` was running.
 
@@ -191,20 +191,21 @@ Counters are incremented only when the event insert actually inserted a row (che
 
 ## M3 — Security engine
 
-- [ ] Rules in embedded `rules/*.toml`, overridable: `id`, `category` (secret | dangerous_command | sensitive_file), `severity` (critical | high | medium | low | info), `applies_to` (tool categories), `match` (command AST pattern | path glob | detector id), `remediation`.
-- [ ] Parse shell commands with `mvdan.cc/sh/v3/syntax`, including `bash -c`, `sh -c`, `&&`/`;`/pipes, `xargs`, `sudo` and `env` prefixes. Initial rules: `rm -rf` on `/`, `~`, `$HOME` or `*` (critical) and on other paths (medium); `git push --force`/`-f` to main/master (high); `git reset --hard` and `git clean -fdx` (medium); `terraform destroy`, `kubectl delete`, `DROP DATABASE|TABLE` via psql/mysql/sqlite3 (high); `chmod -R 777` (medium); `curl|wget … | sh` (high).
-- [ ] Context: only `shell` `tool_input.command` counts as execution. The same text in Write/Edit content is at most `info`.
-- [ ] Sensitive paths: `.env*`, `~/.ssh/*`, `~/.aws/credentials`, `~/.config/gcloud/*`, `~/.kube/config`, `*.pem`, `*.key`, `id_rsa*`, `.npmrc`, `.pypirc`, `.netrc`.
-- [ ] Findings are created at ingest in the hook (rules are cheap) and stored in the `findings` table (migration 0003). The fingerprint is HMAC-SHA256 with a per-install key in `$AGENTPULSE_HOME/key`. Add `security scan` (re-run rules over history, idempotent), `security findings list|ack|dismiss`, and the Security dashboard page.
+- [x] **3.1 Rules and commands.** Rules in embedded `rules/*.toml`, overridable: `id`, `category` (secret | dangerous_command | sensitive_file), `severity` (critical | high | medium | low | info), `applies_to` (tool categories), `match` (command AST pattern | path glob | detector id), `remediation`. Parse shell commands with `mvdan.cc/sh/v3/syntax`, including `bash -c`, `sh -c`, `&&`/`;`/pipes, `xargs`, `sudo` and `env` prefixes. Initial rules: `rm -rf` on `/`, `~`, `$HOME` or `*` (critical) and on other paths (medium); `git push --force`/`-f` to main/master (high); `git reset --hard` and `git clean -fdx` (medium); `terraform destroy`, `kubectl delete`, `DROP DATABASE|TABLE` via psql/mysql/sqlite3 (high); `chmod -R 777` (medium); `curl|wget … | sh` (high).
+- [x] **3.2 Findings in the hook.** Context: only `shell` `tool_input.command` counts as execution. The same text in Write/Edit content is at most `info`. Sensitive paths: `.env*`, `~/.ssh/*`, `~/.aws/credentials`, `~/.config/gcloud/*`, `~/.kube/config`, `*.pem`, `*.key`, `id_rsa*`, `.npmrc`, `.pypirc`, `.netrc`. Findings are created at ingest in the hook (rules are cheap), travel in the envelope so the spool keeps them, and are stored in the `findings` table (migration 0003). The fingerprint is HMAC-SHA256 with a per-install key in `$AGENTPULSE_HOME/key`, over the rule and the tool call, so that a rescan arrives at the same one.
+- [x] **3.3 CLI.** `security scan` (re-run rules over history, idempotent; it sees only what is stored: redacted targets, cut at 512 bytes, and detector counts, and says so), `security findings list|ack|dismiss`.
+- [x] **3.4 Dashboard.** The Security page and its API, read-only.
 - AC: a session that reads a planted `.env` and runs `git push --force origin main` yields the expected findings, with no raw secret anywhere (grep test over DB, spool and logs). The same strings written into a fixture file stay `info`.
 
 **⏸ STOP — milestone review.**
 
 ## M4 — Investigation
 
-- [ ] Record `git rev-parse HEAD` at session start and end (start: in SessionStart within the deadline; end: on the first Stop after it, not in SessionEnd). Diff on demand in the UI via `git diff`.
-- [ ] FTS5 index over `target` and finding evidence; timeline filters (kind, tool, severity, project, date, session).
-- [ ] Finding to event to surrounding context navigation; session export as JSONL of envelopes.
+- [x] **4.1 Session diff.** Record the repository root and `git rev-parse HEAD` in SessionStart (within the deadline) and on every Stop, so the end is the last turn's; never in tool hooks or SessionEnd. On demand, the UI shows the committed changes from start to end and, labelled as current state, the uncommitted changes and untracked file names. Diffs are redacted, omit sensitive files and are never stored.
+- [x] **4.2 Search.** FTS5 index over `target` and finding evidence; timeline filters (kind, tool, severity, project, date, session).
+- [x] **4.3 Investigation.** Finding to event to surrounding context navigation, with each finding's outcome (ran, failed, rejected, no result); session export as JSONL of envelopes.
+
+**⏸ STOP — milestone review.**
 
 ## M5 — Hardening and v0.1.0
 

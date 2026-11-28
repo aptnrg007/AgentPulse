@@ -1,0 +1,117 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"time"
+
+	"github.com/aptnrg007/AgentPulse/internal/usage"
+)
+
+// IngestAPIRequests stores model requests. One already stored is left alone.
+func (s *Store) IngestAPIRequests(ctx context.Context, requests []usage.APIRequest) error {
+	if len(requests) == 0 {
+		return nil
+	}
+	return retryBusy(ctx, func() error {
+		tx, err := s.db.BeginTx(ctx, nil)
+		if err != nil {
+			return fmt.Errorf("begin: %w", err)
+		}
+		defer tx.Rollback() //nolint:errcheck // a no-op after Commit
+		for _, r := range requests {
+			var cost any
+			if r.ReportedCostUSD != nil {
+				cost = *r.ReportedCostUSD
+			}
+			if _, err := tx.ExecContext(ctx, `
+				INSERT OR IGNORE INTO api_requests (request_id, session_id, ts, prompt_id, agent_id, model,
+					query_source, speed, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens,
+					cache_write_5m_tokens, cache_write_1h_tokens, reported_cost_usd, duration_ms, ingested_at)
+				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+				r.RequestID, r.SessionID, r.Time.UnixMilli(), null(r.PromptID), null(r.AgentID), r.Model,
+				null(r.QuerySource), null(r.Speed), r.InputTokens, r.OutputTokens, r.CacheReadTokens, r.CacheWriteTokens,
+				r.CacheWrite5mTokens, r.CacheWrite1hTokens, cost, r.DurationMS, time.Now().UnixMilli()); err != nil {
+				return fmt.Errorf("insert api request: %w", err)
+			}
+		}
+		if err := tx.Commit(); err != nil {
+			return fmt.Errorf("commit: %w", err)
+		}
+		return nil
+	})
+}
+
+// ListAPIRequests returns requests since a time, oldest first, with the project
+// of their session. A session ID limits them to that session.
+func (s *Store) ListAPIRequests(ctx context.Context, since time.Time, sessionID string) ([]usage.Row, error) {
+	query := `
+		SELECT a.request_id, a.session_id, a.ts, a.prompt_id, a.agent_id, a.model, a.query_source, a.speed,
+			a.input_tokens, a.output_tokens, a.cache_read_tokens, a.cache_write_tokens,
+			a.cache_write_5m_tokens, a.cache_write_1h_tokens, a.reported_cost_usd, a.duration_ms,
+			p.id, p.name
+		FROM api_requests a
+		LEFT JOIN sessions s ON s.id = a.session_id
+		LEFT JOIN projects p ON p.id = s.project_id
+		WHERE a.ts >= ?`
+	var from int64
+	if !since.IsZero() {
+		from = since.UnixMilli()
+	}
+	args := []any{from}
+	if sessionID != "" {
+		query += ` AND a.session_id = ?`
+		args = append(args, sessionID)
+	}
+	rows, err := s.db.QueryContext(ctx, query+` ORDER BY a.ts, a.request_id`, args...)
+	if err != nil {
+		return nil, fmt.Errorf("query api requests: %w", err)
+	}
+	defer rows.Close()
+	var out []usage.Row
+	for rows.Next() {
+		var r usage.Row
+		var prompt, agent, source, speed, projectID, project sql.NullString
+		var cost sql.NullFloat64
+		var duration sql.NullInt64
+		var ts int64
+		if err := rows.Scan(&r.RequestID, &r.SessionID, &ts, &prompt, &agent, &r.Model, &source, &speed,
+			&r.InputTokens, &r.OutputTokens, &r.CacheReadTokens, &r.CacheWriteTokens,
+			&r.CacheWrite5mTokens, &r.CacheWrite1hTokens, &cost, &duration, &projectID, &project); err != nil {
+			return nil, fmt.Errorf("scan api request: %w", err)
+		}
+		r.Time = time.UnixMilli(ts).UTC()
+		r.PromptID, r.AgentID, r.QuerySource, r.Speed = prompt.String, agent.String, source.String, speed.String
+		r.ProjectID, r.Project = projectID.String, project.String
+		r.DurationMS = duration.Int64
+		if cost.Valid {
+			r.ReportedCostUSD = &cost.Float64
+		}
+		out = append(out, r)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("query api requests: %w", err)
+	}
+	return out, nil
+}
+
+// Coverage counts the sessions active since a time with and without usage data.
+// A session known only from telemetry counts as having it.
+func (s *Store) Coverage(ctx context.Context, since time.Time) (usage.Coverage, error) {
+	var from int64
+	if !since.IsZero() {
+		from = since.UnixMilli()
+	}
+	var c usage.Coverage
+	err := s.db.QueryRowContext(ctx, `
+		WITH used AS (SELECT DISTINCT session_id AS id FROM api_requests WHERE ts >= ?1),
+		recorded AS (SELECT id FROM sessions WHERE last_event_at >= ?1)
+		SELECT (SELECT count(*) FROM used),
+			(SELECT count(*) FROM recorded WHERE id NOT IN (SELECT id FROM used))`, from).
+		Scan(&c.SessionsWithUsage, &c.SessionsWithoutUsage)
+	if err != nil {
+		return c, fmt.Errorf("count coverage: %w", err)
+	}
+	return c, nil
+}

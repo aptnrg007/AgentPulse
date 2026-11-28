@@ -1,7 +1,8 @@
 # What AgentPulse stores
 
 Everything stays on your machine, in `~/.agentpulse/` (or `$AGENTPULSE_HOME`).
-AgentPulse makes no network connections.
+AgentPulse makes no outgoing network connections. `agentpulse serve` listens on
+127.0.0.1 only.
 
 ## Stored by default
 
@@ -18,12 +19,44 @@ For each hook event:
 - outcome: success or failure, duration, and `exit code N`, `interrupted` or an
   error class
 - the working directory, project root and path of Claude Code's transcript
+- the git repository root and commit ID when a session starts and after each turn
 - model, permission mode, Claude Code version, why a session started or ended,
   and notification type
 - how many times each secret detector matched
 
 The target is part of a tool's input. If your commands, paths or search patterns
 are sensitive, treat the database as sensitive.
+
+## Session diffs
+
+The dashboard's "Show diff" runs `git` in the session's repository when you ask.
+The result is redacted, leaves out files that match the sensitive file rules, and
+is not stored. Redaction is pattern matching with the limits above, so a diff can
+show a secret it does not recognize. External diff, textconv, hook and
+filesystem monitor programs named by the repository are not run, and the working
+tree is not compared if the repository configures filter programs.
+
+## Security findings
+
+When a rule matches, the hook stores a finding: the rule, severity, session, tool
+and a line of **evidence**, which is the matching command or path after
+redaction, cut to 200 characters. A finding about a secret names the detector and
+where it was seen, never the secret. Text a tool writes to a file is checked as
+it passes; only a matching line becomes evidence, redacted like any command, even
+though file contents are otherwise not stored.
+
+`~/.agentpulse/key` is a random per-install key used to give findings stable IDs.
+
+## Usage from telemetry
+
+While `agentpulse serve` runs and telemetry is enabled, it also stores, per model
+request: time, session, prompt, subagent and request IDs, model, what asked for
+it, token counts, Claude Code's cost estimate and duration. Per tool decision:
+the tool name, accept or reject, and where the decision came from.
+
+Claude Code's telemetry also carries your email address and account and
+organization IDs. They are read and discarded, never stored. The receiver takes
+no password: any program on your machine can send it data.
 
 ## Stored only if you turn it on
 
@@ -43,26 +76,36 @@ are sensitive, treat the database as sensitive.
 ## Redaction, and its limits
 
 Redaction runs in the hook process before anything is written to the database, the
-spool or the logs. It recognizes AWS keys, GitHub, Slack, Stripe, Google,
-OpenAI and Anthropic keys, JWTs, PEM private keys, passwords in URLs, bearer
-tokens, and `password`, `secret`, `token` or `api_key` assignments and flags with
-a random-looking value. For formats with a public prefix the first four
-characters are kept; for passwords nothing is.
+spool or the logs. It recognizes:
+
+- AWS keys, GitHub, Slack, Stripe, Google, OpenAI and Anthropic keys, JWTs and
+  PEM private keys
+- passwords in URLs, bearer tokens and Basic authentication headers
+- passwords given to `curl -u`, `mysql -p`, `mariadb -p` and `sshpass -p`
+- environment variables ending `_PASS`, `_PWD` or `PASSWORD`
+- `password`, `secret`, `token` or `api_key` assignments and flags with a
+  random-looking value
+
+For formats with a public prefix the first four characters are kept; for
+passwords nothing is.
 
 **It is pattern matching, and it misses things.** Each of these is currently
 stored **as written**:
 
 | Form | Example |
 | --- | --- |
-| `curl -u` | `curl -u admin:S3cretPass9 https://x` |
-| Basic authentication header | `Authorization: Basic YWRtaW46…` |
-| `mysql -p`, `sshpass -p` | `mysql -uroot -pS3cretPass9` |
-| Names such as `DB_PASS` | `export DB_PASS=S3cretPass9` |
 | A password piped in | `echo "S3cretPass9" \| docker login --password-stdin` |
-| A password made of words, or under 8 characters | `password=correcthorsebattery` |
+| A lower-case assignment of words, or under 8 characters | `password=correcthorsebattery` |
+| A password flag of another program | `7z a -pS3cretPass9 x.7z` |
 | A secret with nothing to identify it | `git commit -m 'the code is S3cretPass9'` |
 
 The list is not complete.
+
+## Exports
+
+`sessions export` and the dashboard's export link write a session's stored events
+to a file of your choosing: redacted as stored, including prompts and tool inputs
+if capture was on. What happens to that file is up to you.
 
 ## Files
 

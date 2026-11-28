@@ -75,6 +75,12 @@ func (s *Store) ingest(ctx context.Context, e event.Envelope) error {
 	if err := updateSession(ctx, tx, e, projectID, inserted); err != nil {
 		return err
 	}
+	if err := updateGit(ctx, tx, e); err != nil {
+		return err
+	}
+	if _, err := insertFindings(ctx, tx, e, e.Findings); err != nil {
+		return err
+	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("commit: %w", err)
 	}
@@ -224,6 +230,34 @@ func updateSession(ctx context.Context, tx *sql.Tx, e event.Envelope, projectID 
 		WHERE id = ?1`, e.SessionID)
 	if err != nil {
 		return fmt.Errorf("update session end: %w", err)
+	}
+	return nil
+}
+
+// updateGit keeps the session's commits: the start is that of its first start,
+// the end that of its latest turn in the same repository. Both are worked out
+// from the events, so that arrival order does not matter.
+func updateGit(ctx context.Context, tx *sql.Tx, e event.Envelope) error {
+	if dataString(e, "git_head") == "" {
+		return nil
+	}
+	_, err := tx.ExecContext(ctx, `
+		WITH first AS (
+			SELECT json_extract(body, '$.provider_data.git_root') AS root,
+				json_extract(body, '$.provider_data.git_head') AS head
+			FROM events WHERE session_id = ?1 AND kind = 'session.started'
+				AND json_extract(body, '$.provider_data.git_head') IS NOT NULL
+			ORDER BY ts LIMIT 1)
+		UPDATE sessions SET
+			git_root = (SELECT root FROM first),
+			git_head_start = (SELECT head FROM first),
+			git_head_end = (SELECT json_extract(body, '$.provider_data.git_head') FROM events
+				WHERE session_id = ?1 AND kind = 'turn.completed'
+					AND json_extract(body, '$.provider_data.git_root') = (SELECT root FROM first)
+				ORDER BY ts DESC LIMIT 1)
+		WHERE id = ?1`, e.SessionID)
+	if err != nil {
+		return fmt.Errorf("update session commits: %w", err)
 	}
 	return nil
 }

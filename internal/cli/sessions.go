@@ -1,8 +1,10 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"io"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -12,40 +14,6 @@ import (
 	"github.com/aptnrg007/AgentPulse/internal/event"
 	"github.com/aptnrg007/AgentPulse/internal/store"
 )
-
-// sessionJSON is a session in --json output. Unknown values are omitted.
-type sessionJSON struct {
-	ID             string     `json:"id"`
-	Provider       string     `json:"provider"`
-	Project        string     `json:"project,omitempty"`
-	ProjectRoot    string     `json:"project_root,omitempty"`
-	StartedAt      *time.Time `json:"started_at,omitempty"`
-	EndedAt        *time.Time `json:"ended_at,omitempty"`
-	LastEventAt    time.Time  `json:"last_event_at"`
-	EndReason      string     `json:"end_reason,omitempty"`
-	Status         string     `json:"status"`
-	Model          string     `json:"model,omitempty"`
-	Cwd            string     `json:"cwd,omitempty"`
-	TranscriptPath string     `json:"transcript_path,omitempty"`
-	Prompts        int        `json:"prompts"`
-	Tools          int        `json:"tools"`
-	Errors         int        `json:"errors"`
-}
-
-func asJSON(s store.Session) sessionJSON {
-	at := func(t time.Time) *time.Time {
-		if t.IsZero() {
-			return nil
-		}
-		return &t
-	}
-	return sessionJSON{
-		ID: s.ID, Provider: s.Provider, Project: s.ProjectName, ProjectRoot: s.ProjectRoot,
-		StartedAt: at(s.StartedAt), EndedAt: at(s.EndedAt), LastEventAt: s.LastEventAt,
-		EndReason: s.EndReason, Status: s.Status, Model: s.Model, Cwd: s.Cwd,
-		TranscriptPath: s.TranscriptPath, Prompts: s.PromptCount, Tools: s.ToolCount, Errors: s.ErrorCount,
-	}
-}
 
 // shortID is enough of a session ID to type back to `sessions show`.
 func shortID(id string) string {
@@ -75,7 +43,7 @@ func sessionsCmd() *cobra.Command {
 		Args:  cobra.NoArgs,
 		RunE:  func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 	}
-	cmd.AddCommand(sessionsListCmd(), sessionsShowCmd())
+	cmd.AddCommand(sessionsListCmd(), sessionsShowCmd(), sessionsExportCmd())
 	return cmd
 }
 
@@ -105,11 +73,10 @@ func sessionsListCmd() *cobra.Command {
 			}
 			out := cmd.OutOrStdout()
 			if asJSONFlag {
-				list := make([]sessionJSON, len(sessions))
-				for i, s := range sessions {
-					list[i] = asJSON(s)
+				if sessions == nil {
+					sessions = []store.Session{}
 				}
-				return writeJSON(out, list)
+				return writeJSON(out, sessions)
 			}
 			if len(sessions) == 0 {
 				_, err = fmt.Fprintln(out, "no sessions")
@@ -156,9 +123,9 @@ func sessionsShowCmd() *cobra.Command {
 			out := cmd.OutOrStdout()
 			if asJSONFlag {
 				return writeJSON(out, struct {
-					Session sessionJSON      `json:"session"`
+					Session store.Session    `json:"session"`
 					Events  []event.Envelope `json:"events"`
-				}{asJSON(session), events})
+				}{session, events})
 			}
 			if err := header(out, session); err != nil {
 				return err
@@ -196,95 +163,79 @@ func header(w io.Writer, s store.Session) error {
 	return err
 }
 
-// timeline lays out a session's events. Subagents run alongside the main
-// thread, so each one's events are gathered under its start and indented.
+// timeline renders a session's timeline as table rows.
 func timeline(events []event.Envelope) [][]string {
-	finished := map[event.NullString]bool{} // tool calls with a result
-	agents := map[event.NullString][]event.Envelope{}
-	started := map[event.NullString]time.Time{}
-	for _, e := range events {
-		switch e.Kind {
-		case event.ToolCompleted, event.ToolFailed, event.PermissionDenied:
-			finished[e.Correlation.ToolUseID] = true
-		case event.AgentStarted:
-			started[e.Correlation.AgentID] = e.Time
-		}
-		if id := e.Correlation.AgentID; id != "" && !phantom(e) {
-			agents[id] = append(agents[id], e)
-		}
-	}
-
 	var rows [][]string
-	row := func(e event.Envelope, indent bool) {
+	for _, r := range event.Timeline(events) {
+		e := r.Event
 		kind := string(e.Kind)
-		var tool, target, status, took string
-		if t := e.Tool; t != nil {
-			tool, target = t.Name, string(t.Target)
+		if r.Injected {
+			kind += " (injected)"
 		}
-		if o := e.Outcome; o != nil {
-			status = string(o.Status)
-			if o.Error != "" {
-				status += ": " + string(o.Error)
-			}
-			// An Agent call returns as soon as the subagent is launched.
-			if o.DurationMS != nil && (e.Tool == nil || e.Tool.Category != event.Agent) {
-				took = duration(time.Duration(*o.DurationMS) * time.Millisecond)
-			}
-		}
-		switch e.Kind {
-		case event.ToolStarted:
-			if !finished[e.Correlation.ToolUseID] {
-				status = "no result"
-			}
-		case event.PromptSubmitted:
-			if injected, _ := e.ProviderData["injected"].(bool); injected {
-				kind += " (injected)"
-			}
-		case event.AgentStarted, event.AgentStopped:
-			tool = string(e.Correlation.AgentType)
-			if from, ok := started[e.Correlation.AgentID]; ok && e.Kind == event.AgentStopped {
-				took = duration(e.Time.Sub(from))
-			}
-		case event.ContextCompacted:
-			phase, _ := e.ProviderData["phase"].(string)
-			target = phase
-		case event.Notification:
-			target, _ = e.ProviderData["notification_type"].(string)
-		case event.ProviderUnknown:
-			target, _ = e.ProviderData["hook_event_name"].(string)
-		}
-		if indent {
+		if r.Nested {
 			kind = "  " + kind
+		}
+		tool, detail, took := "", r.Detail, ""
+		switch {
+		case e.Tool != nil:
+			tool = e.Tool.Name
+		case e.Kind == event.AgentStarted || e.Kind == event.AgentStopped:
+			tool, detail = r.Detail, ""
+		case e.Kind == event.PromptSubmitted:
+			detail = "" // too long for a column, and rarely captured
+		}
+		if r.DurationMS != nil {
+			took = duration(time.Duration(*r.DurationMS) * time.Millisecond)
 		}
 		rows = append(rows, []string{
 			e.Time.Local().Format("15:04:05"), printable(kind, 0), printable(tool, 30),
-			printable(target, 80), printable(status, 40), took,
+			printable(detail, 80), printable(r.Status, 40), took,
 		})
-	}
-
-	shown := map[event.NullString]bool{}
-	for _, e := range events {
-		if phantom(e) {
-			continue
-		}
-		id := e.Correlation.AgentID
-		if id == "" {
-			row(e, false)
-			continue
-		}
-		if shown[id] {
-			continue
-		}
-		shown[id] = true
-		for _, a := range agents[id] {
-			row(a, a.Kind != event.AgentStarted)
-		}
 	}
 	return rows
 }
 
-// phantom reports a SubagentStop that belongs to no started subagent: Claude
-// Code sends them for its own background requests.
-func phantom(e event.Envelope) bool {
-	return e.Kind == event.AgentStopped && e.Correlation.AgentType == ""
+func sessionsExportCmd() *cobra.Command {
+	var output string
+	cmd := &cobra.Command{
+		Use:   "export <id-or-prefix>",
+		Short: "Write a session's events as JSON Lines",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) (err error) {
+			a, err := openApp(cmd.Context())
+			if err != nil {
+				return err
+			}
+			defer a.db.Close()
+			session, err := a.db.GetSession(cmd.Context(), args[0], a.sessionFilter())
+			if err != nil {
+				return err
+			}
+			lines, err := a.db.ExportSession(cmd.Context(), session.ID)
+			if err != nil {
+				return err
+			}
+			out := cmd.OutOrStdout()
+			if output != "" {
+				// Private, and never over an existing file.
+				f, err := os.OpenFile(output, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+				if err != nil {
+					return fmt.Errorf("create export: %w", err)
+				}
+				defer func() { err = errors.Join(err, f.Close()) }()
+				out = f
+			}
+			for _, line := range lines {
+				if _, err := fmt.Fprintf(out, "%s\n", line); err != nil {
+					return fmt.Errorf("write export: %w", err)
+				}
+			}
+			if output != "" {
+				_, err = fmt.Fprintf(cmd.OutOrStdout(), "wrote %d events to %s\n", len(lines), output)
+			}
+			return err
+		},
+	}
+	cmd.Flags().StringVarP(&output, "output", "o", "", "write to this new file instead of standard output")
+	return cmd
 }

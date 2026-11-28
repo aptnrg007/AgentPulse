@@ -18,7 +18,7 @@ const Spec = "agentpulse.event/v0"
 // Kind says what happened.
 type Kind string
 
-// The v0 kinds. M2 adds usage.api_request and permission.decided.
+// The v0 kinds. Model requests are not events: see package usage.
 const (
 	SessionStarted      Kind = "session.started"
 	SessionEnded        Kind = "session.ended"
@@ -28,6 +28,7 @@ const (
 	ToolFailed          Kind = "tool.failed"
 	PermissionRequested Kind = "permission.requested"
 	PermissionDenied    Kind = "permission.denied"
+	PermissionDecided   Kind = "permission.decided"
 	AgentStarted        Kind = "agent.started"
 	AgentStopped        Kind = "agent.stopped"
 	TurnCompleted       Kind = "turn.completed"
@@ -40,14 +41,14 @@ const (
 // Kinds lists every kind.
 var Kinds = []Kind{
 	SessionStarted, SessionEnded, PromptSubmitted, ToolStarted, ToolCompleted,
-	ToolFailed, PermissionRequested, PermissionDenied, AgentStarted, AgentStopped,
+	ToolFailed, PermissionRequested, PermissionDenied, PermissionDecided, AgentStarted, AgentStopped,
 	TurnCompleted, TurnFailed, ContextCompacted, Notification, ProviderUnknown,
 }
 
 // aboutTool reports whether events of this kind must name a tool.
 func (k Kind) aboutTool() bool {
 	switch k {
-	case ToolStarted, ToolCompleted, ToolFailed, PermissionRequested, PermissionDenied:
+	case ToolStarted, ToolCompleted, ToolFailed, PermissionRequested, PermissionDenied, PermissionDecided:
 		return true
 	}
 	return false
@@ -110,10 +111,25 @@ type Envelope struct {
 	// Content is only persisted when content capture is enabled.
 	Content      *Content       `json:"content,omitempty"`
 	ProviderData map[string]any `json:"provider_data"`
+	// Findings are the security rules this event matched.
+	Findings []Finding `json:"findings,omitempty"`
 
 	// Output is raw tool output, carried only so that it can be scanned. It is
 	// never encoded.
 	Output []byte `json:"-"`
+}
+
+// Finding is one security rule matched by an event.
+type Finding struct {
+	// Fingerprint identifies the finding: the same one found again is the same.
+	Fingerprint string `json:"fingerprint"`
+	Rule        string `json:"rule"`
+	Category    string `json:"category"`
+	Severity    string `json:"severity"`
+	// Source is where it was seen: command, content, path or secret.
+	Source string `json:"source"`
+	// Evidence is redacted.
+	Evidence string `json:"evidence"`
 }
 
 // Provider is the assistant that produced the event.
@@ -207,6 +223,10 @@ func (e Envelope) Validate() error {
 	check(e.Privacy.Redactions >= 0, "negative redaction count")
 	for _, h := range e.Privacy.DetectorHits {
 		check(h.Rule != "" && h.Count > 0, "empty detector hit")
+	}
+	for _, f := range e.Findings {
+		check(f.Fingerprint != "" && f.Rule != "" && f.Category != "" && f.Severity != "" && f.Source != "",
+			"incomplete finding %q", f.Rule)
 	}
 	check(e.Content == nil || e.Privacy.ContentCaptured, "content present but not marked captured")
 	return errors.Join(errs...)

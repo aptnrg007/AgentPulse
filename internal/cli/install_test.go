@@ -73,7 +73,7 @@ func TestInstallCommands(t *testing.T) {
 			if exists(target) {
 				t.Fatal("dry run wrote the file")
 			}
-			expect(execute(t, args("install")...), "installed hooks in "+target)
+			expect(execute(t, args("install")...), "installed in "+target)
 			if !exists(target) {
 				t.Fatalf("%s was not written", target)
 			}
@@ -82,11 +82,30 @@ func TestInstallCommands(t *testing.T) {
 			if !exists(target) {
 				t.Fatal("dry run deleted the file")
 			}
-			expect(execute(t, args("uninstall")...), "removed hooks from")
+			expect(execute(t, args("uninstall")...), "removed from")
 			if exists(target) {
 				t.Error("the file install created remains")
 			}
 			expect(execute(t, args("uninstall")...), "nothing to remove from")
 		})
+	}
+}
+
+func TestInstallUsage(t *testing.T) {
+	userFile, _ := sandbox(t)
+	write(t, userFile, "{\n  \"model\": \"opus\"\n}\n", 0o600)
+	out := execute(t, "install", "claude", "--usage")
+	data, err := os.ReadFile(userFile)
+	if err != nil || !strings.Contains(string(data), "OTEL_EXPORTER_OTLP_LOGS_ENDPOINT") ||
+		!strings.Contains(out, "Restart running Claude Code sessions") {
+		t.Fatalf("%v\n%s\n%s", err, data, out)
+	}
+
+	cmd := New()
+	cmd.SetOut(&strings.Builder{})
+	cmd.SetErr(&strings.Builder{})
+	cmd.SetArgs([]string{"install", "claude", "--usage", "--project"})
+	if err := cmd.Execute(); err == nil || !strings.Contains(err.Error(), "user settings") {
+		t.Errorf("--usage --project: %v", err)
 	}
 }

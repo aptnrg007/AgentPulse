@@ -62,3 +62,21 @@ ghp_ is the prefix for personal tokens
 -----BEGIN PUBLIC KEY-----
 xoxo from the team
 AIza is a Google prefix
+git push -u origin main
+sort -u names.txt
+docker run -u 1000:1000 alpine id
+curl -u "$USER:$TOKEN" https://example.com
+curl -u admin https://example.com
+curl -s https://example.com | sort -u > out:file
+a basic understanding of the problem
+Authorization: Basic $CREDENTIALS
+mysql -u root -p shopdb
+mysql -P3306 -h db
+mkdir -p a/b/c
+ssh -p 2222 user@host
+sshpass -e ssh host
+sshpass -f /run/secret ssh -p 22 host
+OLD_PWD=/home/user
+MYSQL_PWD=$DB_PWD
+export SKIP_PASS=true
+first_pass = optimize
