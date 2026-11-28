@@ -287,3 +287,6 @@ bounded by 60 ms. Over 300 runs each in this repository (small, on ext4): Stop
 p50 12.5 ms, p99 15.4 ms; PostToolUse p50 10.1 ms, p99 12.1 ms. A large repository
 or one on a slow filesystem has not been measured; if git exceeds the bound, the
 event is recorded without a commit.
+
+With the search index (migration 0005): p99 12.8 ms over 1000 runs, and 21.0 ms
+with a 256 KB response, much the same as before it.

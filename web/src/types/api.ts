@@ -181,6 +181,19 @@ export interface Diff {
   omitted: string[];
 }
 
+export interface Match {
+  event: Envelope;
+  project?: string;
+  severities: Severity[];
+}
+
+export interface Search {
+  matches: Match[];
+  more: boolean;
+  options: { tools: string[]; projects: string[] };
+  kinds: string[];
+}
+
 export interface ApiError {
   error: string;
 }

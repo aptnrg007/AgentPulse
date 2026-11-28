@@ -220,6 +220,25 @@ func TestFindingsAPI(t *testing.T) {
 	}
 }
 
+func TestSearchAPI(t *testing.T) {
+	_, get, _ := apiServer(t)
+	var got searchResponse
+	if code := get("/api/search?q=ls&tool=Bash&project=shop&days=1&session=aaa&kind=tool.started", &got); code != 200 ||
+		len(got.Matches) != 1 || got.Matches[0].Project != "shop" || len(got.Options.Tools) != 1 || len(got.Kinds) == 0 {
+		t.Errorf("%d %+v", code, got)
+	}
+	get("/api/search?q=nothing-like-this", &got)
+	if got.Matches == nil || len(got.Matches) != 0 {
+		t.Errorf("%+v", got.Matches)
+	}
+	for path, want := range map[string]int{"/api/search?kind=x": 400, "/api/search?severity=x": 400,
+		"/api/search?days=x": 400, "/api/search?session=nope": 404} {
+		if code := get(path, &errorResponse{}); code != want {
+			t.Errorf("%s: %d, want %d", path, code, want)
+		}
+	}
+}
+
 func TestStream(t *testing.T) {
 	db, _, base := apiServer(t)
 	open := func(lastID string) (*bufio.Scanner, func()) {
@@ -299,7 +318,7 @@ func TestTypeScriptNamesEveryKey(t *testing.T) {
 		}
 	}
 	for _, v := range []any{overviewResponse{}, sessionsResponse{}, sessionResponse{}, eventsResponse{},
-		usageResponse{}, findingsResponse{}, diffResponse{}, errorResponse{}} {
+		usageResponse{}, findingsResponse{}, diffResponse{}, searchResponse{}, errorResponse{}} {
 		walk(reflect.TypeOf(v))
 	}
 	// store.Session writes itself, so its keys are checked from its output.

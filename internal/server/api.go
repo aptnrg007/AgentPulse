@@ -79,6 +79,13 @@ type (
 		// Remediations gives each listed rule's advice, by rule ID.
 		Remediations map[string]string `json:"remediations"`
 	}
+	searchResponse struct {
+		Matches []store.Match `json:"matches"`
+		// More says the limit cut the list short.
+		More    bool                `json:"more"`
+		Options store.SearchOptions `json:"options"`
+		Kinds   []event.Kind        `json:"kinds"`
+	}
 	errorResponse struct {
 		Error string `json:"error"`
 	}
@@ -133,6 +140,7 @@ func (a *API) register(mux *http.ServeMux) {
 	handle("/api/sessions/{id}/diff", a.diff)
 	handle("/api/usage", a.usage)
 	handle("/api/findings", a.findings)
+	handle("/api/search", a.search)
 	mux.HandleFunc("GET /api/events/stream", a.stream)
 	handle("/api/", func(*http.Request) (any, error) { return nil, store.ErrNotFound })
 }
@@ -314,6 +322,46 @@ func (a *API) findings(r *http.Request) (any, error) {
 		}
 	}
 	return out, nil
+}
+
+// maxMatches bounds one page of search results.
+const maxMatches = 200
+
+func (a *API) search(r *http.Request) (any, error) {
+	q := r.URL.Query()
+	filter := store.SearchFilter{
+		Text: q.Get("q"), Kind: event.Kind(q.Get("kind")), Tool: q.Get("tool"),
+		Severity: q.Get("severity"), Project: q.Get("project"), Limit: maxMatches + 1,
+	}
+	if filter.Kind != "" && !slices.Contains(event.Kinds, filter.Kind) {
+		return nil, badRequest("unknown kind")
+	}
+	if filter.Severity != "" && !slices.Contains(security.Severities, security.Severity(filter.Severity)) {
+		return nil, badRequest("unknown severity")
+	}
+	if q.Get("days") != "" {
+		var err error
+		if _, filter.Since, err = a.period(r); err != nil {
+			return nil, err
+		}
+	}
+	if id := q.Get("session"); id != "" {
+		s, err := a.DB.GetSession(r.Context(), id, a.filter())
+		if err != nil {
+			return nil, err
+		}
+		filter.SessionID = s.ID
+	}
+	matches, err := a.DB.Search(r.Context(), filter)
+	if err != nil {
+		return nil, err
+	}
+	out := searchResponse{Matches: matches, More: len(matches) > maxMatches, Kinds: event.Kinds}
+	if out.More {
+		out.Matches = matches[:maxMatches]
+	}
+	out.Options, err = a.DB.SearchOptions(r.Context())
+	return out, err
 }
 
 // stream sends each new event as a server-sent event. Hooks write from other

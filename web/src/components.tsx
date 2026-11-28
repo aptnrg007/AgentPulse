@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { Loaded } from "./api";
 import { sessionDuration, shortId, when } from "./format";
-import type { Coverage, Session } from "./types/api";
+import type { Coverage, Session, Severity } from "./types/api";
 
 /** Shows the loading and error states, and the content once there is data. */
 export function Async<T>({ value, children }: { value: Loaded<T>; children: (data: T) => ReactNode }) {
@@ -79,3 +79,11 @@ export function SessionTable({ sessions }: { sessions: Session[] }) {
     </div>
   );
 }
+
+export const Severities = ({ of }: { of: Severity[] }) => (
+  <>
+    {of.map((s, i) => (
+      <span key={i} className={`severity ${s}`}>{s} </span>
+    ))}
+  </>
+);

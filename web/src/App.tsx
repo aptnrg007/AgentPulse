@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Revision, useLiveRevision } from "./api";
 import { Overview } from "./pages/Overview";
+import { Search } from "./pages/Search";
 import { Security } from "./pages/Security";
 import { Session } from "./pages/Session";
 import { Sessions } from "./pages/Sessions";
@@ -34,6 +35,7 @@ export function App() {
         <nav>
           {link("", "Overview")}
           {link("sessions", "Sessions")}
+          {link("search", "Search")}
           {link("usage", "Usage")}
           {link("security", "Security")}
         </nav>
@@ -54,6 +56,7 @@ export function App() {
           : page === "sessions" ? <Sessions />
           : page === "usage" ? <Usage days={days} />
           : page === "security" ? <Security />
+          : page === "search" ? <Search />
           : <Overview days={days} />}
       </main>
     </Revision.Provider>
