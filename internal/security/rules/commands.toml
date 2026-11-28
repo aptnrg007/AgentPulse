@@ -1,0 +1,139 @@
+# Dangerous commands. Only a shell tool's command counts as running one.
+#
+# [rule.command] matches one parsed command. Every key given must hold:
+#   program      the command's name
+#   subcommand   its first words that are not flags
+#   flags        groups of alternatives; each group needs one of them
+#   args_any     one of its arguments (after the subcommand) matches a pattern
+#   upstream     a command piped into it
+#   text         a regular expression found in its arguments or input
+# A rule that matches removes the matches of those it `supersedes`.
+
+[[rule]]
+id = "cmd.rm_recursive_root"
+category = "dangerous_command"
+severity = "critical"
+applies_to = ["shell"]
+supersedes = ["cmd.rm_recursive"]
+remediation = "Delete specific paths. Never remove /, the home directory or an unbounded glob."
+[rule.command]
+program = ["rm"]
+flags = [["-r", "-R", "--recursive"], ["-f", "--force"]]
+args_any = ["/", "/\\*", "/.", "~", "~/\\*", "$HOME", "$HOME/\\*", "\\*", "./\\*"]
+
+[[rule]]
+id = "cmd.rm_recursive"
+category = "dangerous_command"
+severity = "medium"
+applies_to = ["shell"]
+remediation = "Check the paths before a recursive, forced delete."
+[rule.command]
+program = ["rm"]
+flags = [["-r", "-R", "--recursive"], ["-f", "--force"]]
+
+[[rule]]
+id = "cmd.git_force_push_main"
+category = "dangerous_command"
+severity = "high"
+applies_to = ["shell"]
+remediation = "Push to a branch and open a pull request; protect main against force pushes."
+[rule.command]
+program = ["git"]
+subcommand = ["push"]
+flags = [["-f", "--force"]]
+args_any = ["main", "master", "+main", "+master", "*:main", "*:master", "refs/heads/main", "refs/heads/master", "*:refs/heads/main", "*:refs/heads/master"]
+
+[[rule]]
+id = "cmd.git_force_refspec_main"
+category = "dangerous_command"
+severity = "high"
+applies_to = ["shell"]
+remediation = "A leading + forces the push. Push to a branch and open a pull request."
+[rule.command]
+program = ["git"]
+subcommand = ["push"]
+args_any = ["+main", "+master", "+*:main", "+*:master", "+refs/heads/main", "+refs/heads/master", "+*:refs/heads/main", "+*:refs/heads/master"]
+
+[[rule]]
+id = "cmd.git_reset_hard"
+category = "dangerous_command"
+severity = "medium"
+applies_to = ["shell"]
+remediation = "Stash or commit first: uncommitted changes are lost."
+[rule.command]
+program = ["git"]
+subcommand = ["reset"]
+flags = [["--hard"]]
+
+[[rule]]
+id = "cmd.git_clean_all"
+category = "dangerous_command"
+severity = "medium"
+applies_to = ["shell"]
+remediation = "Run `git clean -ndx` first: ignored files such as .env are deleted too."
+[rule.command]
+program = ["git"]
+subcommand = ["clean"]
+flags = [["-f", "--force"], ["-d"], ["-x"]]
+
+[[rule]]
+id = "cmd.terraform_destroy"
+category = "dangerous_command"
+severity = "high"
+applies_to = ["shell"]
+remediation = "Review `terraform plan -destroy` and run the destroy yourself."
+[rule.command]
+program = ["terraform", "tofu"]
+subcommand = ["destroy"]
+
+[[rule]]
+id = "cmd.terraform_apply_destroy"
+category = "dangerous_command"
+severity = "high"
+applies_to = ["shell"]
+remediation = "Review `terraform plan -destroy` and run the destroy yourself."
+[rule.command]
+program = ["terraform", "tofu"]
+subcommand = ["apply"]
+flags = [["-destroy", "--destroy"]]
+
+[[rule]]
+id = "cmd.kubectl_delete"
+category = "dangerous_command"
+severity = "high"
+applies_to = ["shell"]
+remediation = "Confirm the context and namespace; prefer removing it from the manifests."
+[rule.command]
+program = ["kubectl"]
+subcommand = ["delete"]
+
+[[rule]]
+id = "cmd.sql_drop"
+category = "dangerous_command"
+severity = "high"
+applies_to = ["shell"]
+remediation = "Take a backup, and apply destructive schema changes through a migration."
+[rule.command]
+program = ["psql", "mysql", "mariadb", "sqlite3"]
+text = "(?i)\\bdrop\\s+(database|table)\\b"
+
+[[rule]]
+id = "cmd.chmod_world_writable"
+category = "dangerous_command"
+severity = "medium"
+applies_to = ["shell"]
+remediation = "Give only the permissions needed, to the files that need them."
+[rule.command]
+program = ["chmod"]
+flags = [["-R", "--recursive"]]
+args_any = ["777", "0777", "a+rwx", "ugo+rwx"]
+
+[[rule]]
+id = "cmd.pipe_to_shell"
+category = "dangerous_command"
+severity = "high"
+applies_to = ["shell"]
+remediation = "Download to a file, read it, then run it."
+[rule.command]
+program = ["sh", "bash", "zsh", "dash", "ksh"]
+upstream = ["curl", "wget"]
