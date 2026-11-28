@@ -2,7 +2,9 @@
 
 Local-first observability, analytics, and security monitoring for AI coding assistants. Track usage, execution activity, costs, and security risks. Claude Code is the first provider.
 
-**Status:** pre-release. Sessions, tool activity, token usage, cost estimates and security findings are recorded and readable from the command line and a local dashboard. Findings are pattern matches, not protection: nothing is blocked; see [PLAN.md](PLAN.md). Linux and macOS only; so far tried on Linux (WSL2) with Claude Code 2.1.332.
+**Status:** v0.1.0 is being prepared. Sessions, tool activity, token usage, cost estimates and security findings are recorded locally and readable from the command line and a dashboard. Findings are pattern matches, not protection: nothing is blocked. Linux and macOS; tried against Claude Code 2.1.332.
+
+[Install](docs/install.md) · [Privacy](docs/privacy.md) · [Security](docs/security.md) · [Architecture](docs/architecture.md) · [Examples](examples/)
 
 ## Quick start
 

@@ -1,0 +1,46 @@
+version: 2
+
+project_name: agentpulse
+
+before:
+  hooks:
+    # The dashboard is embedded in the binary.
+    - make web
+
+builds:
+  - main: ./cmd/agentpulse
+    binary: agentpulse
+    env: [CGO_ENABLED=0]
+    goos: [darwin, linux]
+    goarch: [amd64, arm64]
+    flags: [-trimpath]
+    ldflags:
+      - -s -w -X github.com/aptnrg007/AgentPulse/internal/cli.Version={{ .Version }}
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
+archives:
+  - formats: [tar.gz]
+    name_template: "agentpulse_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - LICENSE
+      - README.md
+      - SECURITY.md
+      - docs/architecture.md
+      - docs/event-schema.md
+      - docs/install.md
+      - docs/privacy.md
+      - docs/security.md
+      - examples/*.toml
+      - examples/*.json
+      - examples/rules/*.toml
+
+checksum:
+  name_template: checksums.txt
+
+changelog:
+  use: git
+
+release:
+  # Reviewed and published by hand.
+  draft: true
+  prerelease: auto

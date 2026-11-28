@@ -1,0 +1,34 @@
+# Example security rules. Copy to ~/.agentpulse/rules/.
+# A rule with the id of a built-in one replaces it; any other id adds a rule.
+# The built-in rules are in internal/security/rules.
+
+# Add a rule for a dangerous command.
+[[rule]]
+id = "custom.docker_prune"
+category = "dangerous_command"
+severity = "medium"
+applies_to = ["shell"]
+remediation = "Check what would be removed first."
+[rule.command]
+program = ["docker", "podman"]
+subcommand = ["system", "prune"]
+
+# Add sensitive files of your own.
+[[rule]]
+id = "custom.terraform_state"
+category = "sensitive_file"
+severity = "high"
+applies_to = ["file.read", "file.write", "shell"]
+paths = ["*.tfstate", "*.tfstate.backup"]
+remediation = "State files hold secrets in plain text."
+
+# Replace a built-in rule: treat kubectl delete as less severe.
+[[rule]]
+id = "cmd.kubectl_delete"
+category = "dangerous_command"
+severity = "low"
+applies_to = ["shell"]
+remediation = "Confirm the context and namespace."
+[rule.command]
+program = ["kubectl"]
+subcommand = ["delete"]

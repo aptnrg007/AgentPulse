@@ -1,0 +1,21 @@
+# Example for ~/.agentpulse/config.toml. Every key is optional; these are the
+# defaults. An unknown key is an error.
+
+[capture]
+# Off by default: only metadata, and redacted commands and paths, are stored.
+prompts = false
+tool_inputs = false
+
+[hook]
+deadline_ms = 250          # the hook gives up and spools after this
+max_stdin_bytes = 4194304
+scan_response_bytes = 262144
+
+[sessions]
+idle_timeout = "2h"        # a quiet, unfinished session is shown as abandoned
+
+[retention]
+days = 90                  # sessions are deleted this long after their last event; 0 keeps all
+
+[log]
+level = "info"             # debug, info, warn or error
