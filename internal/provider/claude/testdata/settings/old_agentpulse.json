@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          { "type": "command", "command": "/old/place/agentpulse", "args": ["hook", "claude"], "timeout": 30 }
+        ]
+      }
+    ],
+    "Stop": [
+      { "hooks": [ { "type": "command", "command": "/old/place/agentpulse", "args": ["hook", "record"], "timeout": 5 } ] },
+      { "hooks": [ { "type": "command", "command": "/older/agentpulse", "args": ["hook", "claude"] } ] }
+    ]
+  }
+}
