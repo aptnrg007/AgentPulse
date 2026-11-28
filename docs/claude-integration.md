@@ -237,3 +237,24 @@ A second headless run, with a foreground Explore subagent, compared
 (8 input, 1,211 output, 45,044 cache read, 29,814 cache write over 4 requests),
 and both cost estimates equalled the reported $0.00583094. Haiku only; the
 session again had no model in the sessions table.
+
+**Interactive `/cost` (M2 acceptance).** A new interactive session on
+2026-11-28, `serve` running, settings installed with `install --usage`. Run by
+the user; stored rows compared with the pasted `/cost` output.
+
+| | `/cost` | Stored |
+| --- | --- | --- |
+| Sonnet input / output | 518 / 254 | 518 / 254 |
+| Sonnet cache read / write | 167.8k / 14.8k | 167,802 / 14,843 |
+| Sonnet cost | $0.0797 | $0.0797282 |
+| Haiku input / output / cost | 1.2k / 13 / $0.0001 | 1,163 / 13 / $0.0001228 |
+| Total cost | $0.0799 | $0.0798510 |
+
+Equal to the precision `/cost` prints, so within the 1% required. The pricing
+table gave the same $0.0798510. Telemetry included the `generate_session_title`
+and `prompt_suggestion` requests as well as 4 main-thread ones. One short session
+without subagents.
+
+Also from this setup: a session resumed after install picked up both the hooks
+and the telemetry settings, and had no model in the sessions table although
+telemetry reported one.
