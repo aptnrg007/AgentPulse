@@ -6,7 +6,7 @@ The first target is narrower: **M1 is done when `agentpulse install claude` foll
 
 Rules: one task at a time, tick it when its acceptance criteria pass, and **stop for review at the end of each milestone** (see CLAUDE.md).
 
-Status: M0 in progress.
+Status: M0 in progress; 0.3 waits for the recordings from the 0.2 human step.
 
 ---
 
@@ -51,7 +51,7 @@ Purpose: replace assumptions with real payloads before any schema is final. Code
 
 - [x] **0.1 Repo bootstrap.** `go mod init`, `cmd/agentpulse/main.go`, Makefile (`build`, `test`, `lint`), `.gitignore` (`bin/`, `*.db`), Apache 2.0 LICENSE (already in the initial commit), short README.
   - AC: `make build test lint` passes on an empty project.
-- [ ] **0.2 Recorder.** `agentpulse hook record` reads stdin (4 MB cap) and writes `$AGENTPULSE_HOME/raw/<hook_event_name>/<unix_ms>.json` containing `{"received_at": …, "claude_version": <from env if any, else null>, "payload": <raw>}`. It always exits 0 with empty stdout.
+- [x] **0.2 Recorder.** `agentpulse hook record` reads stdin (4 MB cap) and writes `$AGENTPULSE_HOME/raw/<hook_event_name>/<unix_ms>.json` containing `{"received_at": …, "claude_version": <from env if any, else null>, "payload": <raw>}`. It always exits 0 with empty stdout.
   - Also write `scripts/register-recorder.sh`, which prints (does not apply) the settings JSON registering the recorder for these 15 events: SessionStart, SessionEnd, UserPromptSubmit, PreToolUse, PostToolUse, PostToolUseFailure, PermissionRequest, PermissionDenied, SubagentStart, SubagentStop, Stop, StopFailure, PreCompact, PostCompact, Notification. Use matcher `"*"` where matchers apply, and exec form (`command` = absolute binary path, `args: ["hook","record"]`, `timeout: 5`).
   - AC: unit test covering stdin to file, oversized input truncation, and a garbage-input-still-exits-0 case.
   - **Human step:** I'll add the config to `~/.claude/settings.json` by hand and run 3 or more sessions: a normal edit/test loop, a subagent, a denied permission, a failing Bash command, `/clear`, `/compact`. I'll also record `claude --version`.
