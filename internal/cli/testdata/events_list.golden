@@ -1,0 +1,5 @@
+TIME                 SESSION   KIND               TOOL  TARGET
+2026-11-28 09:00:13  aaaaaaaa  turn.completed
+2026-11-28 09:00:14  aaaaaaaa  agent.stopped
+2026-11-28 09:01:10  aaaaaaaa  context.compacted
+2026-11-28 09:01:30  aaaaaaaa  session.ended

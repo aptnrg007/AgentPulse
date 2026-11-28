@@ -1,0 +1,27 @@
+Session   claude_code:aaaaaaaa-1111-2222-3333-444444444444
+Project   shop  /work/shop
+Status    ended
+Model     claude-sonnet-5-5
+Started   2026-11-28 09:00:00
+Ended     2026-11-28 09:01:30 (prompt_input_exit)
+Duration  1m30s
+Counts    1 prompts, 5 tools, 1 errors
+
+09:00:00  session.started
+09:00:01  prompt.submitted
+09:00:02  tool.started                 Read     /work/shop/cart.py
+09:00:03  tool.completed               Read     /work/shop/cart.py   ok                  7ms
+09:00:04  tool.started                 Agent
+09:00:05  agent.started                Explore
+09:00:07    tool.started               Bash     ls �[31mred
+09:00:09    tool.completed             Bash     ls                   ok                  20ms
+09:00:11    agent.stopped              Explore                                           6.0s
+09:00:05  tool.completed               Agent                         ok
+09:00:06  tool.started                 Bash     python3 -m unittest
+09:00:08  tool.failed                  Bash     python3 -m unittest  error: exit code 1  1.5s
+09:00:10  tool.started                 Bash     rm -rf build         no result
+09:00:10  permission.requested         Bash     rm -rf build
+09:00:12  prompt.submitted (injected)
+09:00:13  turn.completed                                             ok
+09:01:10  context.compacted                     pre
+09:01:30  session.ended

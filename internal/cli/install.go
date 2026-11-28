@@ -1,0 +1,111 @@
+package cli
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+
+	"github.com/spf13/cobra"
+
+	"github.com/aptnrg007/AgentPulse/internal/provider/claude"
+)
+
+// executable is replaced in tests, where the binary has another name.
+var executable = func() (string, error) {
+	path, err := os.Executable()
+	if err != nil {
+		return "", fmt.Errorf("find this binary: %w", err)
+	}
+	return filepath.EvalSymlinks(path)
+}
+
+// userSettings and projectSettings are the files install can edit.
+func userSettings() (string, error) {
+	dir, err := claude.ConfigDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, "settings.json"), nil
+}
+
+func projectSettings() (string, error) {
+	dir, err := os.Getwd()
+	if err != nil {
+		return "", fmt.Errorf("find working directory: %w", err)
+	}
+	return filepath.Join(dir, ".claude", "settings.local.json"), nil
+}
+
+func installCmd() *cobra.Command {
+	return providerCmd("install", "Register AgentPulse's hooks", func(path string) (claude.Change, error) {
+		binary, err := executable()
+		if err != nil {
+			return claude.Change{}, err
+		}
+		return claude.PlanInstall(path, binary)
+	}, "installed hooks in", "already installed in")
+}
+
+func uninstallCmd() *cobra.Command {
+	return providerCmd("uninstall", "Remove AgentPulse's hooks", claude.PlanUninstall,
+		"removed hooks from", "nothing to remove from")
+}
+
+// providerCmd builds `<verb> claude [--project] [--dry-run]`.
+func providerCmd(verb, short string, plan func(string) (claude.Change, error), done, nothing string) *cobra.Command {
+	var project, dryRun bool
+	claudeCmd := &cobra.Command{
+		Use:   "claude",
+		Short: short + " in Claude Code's settings",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			locate := userSettings
+			if project {
+				locate = projectSettings
+			}
+			path, err := locate()
+			if err != nil {
+				return err
+			}
+			change, err := plan(path)
+			if err != nil {
+				return err
+			}
+			out := cmd.OutOrStdout()
+			if change.Empty() {
+				_, err = fmt.Fprintln(out, nothing, path)
+				return err
+			}
+			if dryRun {
+				if change.Deletes {
+					_, err = fmt.Fprintln(out, "would delete", path)
+					return err
+				}
+				_, err = fmt.Fprint(out, claude.UnifiedDiff(path, change.Before, change.After))
+				return err
+			}
+			backup, err := change.Apply()
+			if err != nil {
+				return err
+			}
+			if backup != "" {
+				if _, err := fmt.Fprintln(out, "backup:", backup); err != nil {
+					return err
+				}
+			}
+			_, err = fmt.Fprintln(out, done, path)
+			return err
+		},
+	}
+	claudeCmd.Flags().BoolVar(&project, "project", false, "use ./.claude/settings.local.json instead of the user settings")
+	claudeCmd.Flags().BoolVar(&dryRun, "dry-run", false, "show the change without making it")
+
+	cmd := &cobra.Command{
+		Use:   verb,
+		Short: short,
+		Args:  cobra.NoArgs,
+		RunE:  func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
+	}
+	cmd.AddCommand(claudeCmd)
+	return cmd
+}

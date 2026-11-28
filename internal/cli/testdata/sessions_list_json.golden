@@ -1,0 +1,11 @@
+[
+  {
+    "id": "claude_code:bbbbbbbb-1111-2222-3333-444444444444",
+    "provider": "claude_code",
+    "last_event_at": "2026-11-28T09:02:00Z",
+    "status": "abandoned",
+    "prompts": 1,
+    "tools": 0,
+    "errors": 0
+  }
+]

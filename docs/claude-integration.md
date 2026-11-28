@@ -137,10 +137,13 @@ starts with `Exit code N`.
 | PermissionDenied | No fixture for `permission.denied` |
 | StopFailure | No fixture for `turn.failed`; needs an API error |
 
-## M0 exception to "no raw secrets on disk"
+## M0 recordings were not redacted
 
-`agentpulse hook record` and `scripts/otlp-dump` write unredacted data to
-`$AGENTPULSE_HOME/raw/` (mode 0600), because redaction arrives in M1.4.
+The M0 recorder and `scripts/otlp-dump` wrote unredacted data to
+`$AGENTPULSE_HOME/raw/` (mode 0600), because redaction did not exist yet. The
+recorder was removed in M1.6; `hook claude` redacts before every write. Delete
+`raw/` once it is no longer needed. Recording new fixtures means restoring the
+recorder from git history (commit `85ef341`).
 
 ## PLAN.md edits (applied after M0 review)
 
@@ -160,3 +163,53 @@ starts with `Exit code N`.
    `target`.
 8. M1.5 and M1.8: handle sessions with no start, no end or no model.
 9. M2.3: say that running sessions need a restart before usage is collected.
+
+## M1 measurements
+
+**Hook latency** (`scripts/bench-hook.sh`, WSL2, ext4, 16 threads, default
+config, one process per event, no concurrency). Target: p99 under 50 ms.
+
+| Payload | Runs | p50 | p95 | p99 | max |
+| --- | --- | --- | --- | --- | --- |
+| Largest PostToolUse fixture (1.6 KB) | 1000 | 9.0 ms | 9.8 ms | 10.9 ms | 16.8 ms |
+| Same with a 256 KB response | 300 | 13.7 ms | 16.6 ms | 20.9 ms | 24.5 ms |
+
+**Payloads over `max_stdin_bytes`.** Claude Code writes `tool_use_id` after
+`tool_response`, so cutting a large payload would lose the ID. The hook keeps the
+complete leading fields, takes `tool_use_id` and `duration_ms` from the end, and
+marks the event `provider_data.truncated`.
+
+**Read-only database.** Opening one leaves `-wal` and `-shm` files that are also
+read-only, and they stay so after the database's permissions are restored. Every
+later write then fails. `store.Open` makes them writable again when the database
+is.
+
+## M1 end-to-end run
+
+`make e2e` (`E2E_MODEL=haiku`), Claude Code 2.1.332, headless `claude -p`,
+2026-11-28. Passed: session.started, prompt.submitted, 3 tool.started and
+tool.completed pairs including an Edit, turn.completed and session.ended were
+recorded, the hook log was empty, and uninstall restored the settings file byte
+for byte.
+
+**Wall time, same prompt, runs alternating:**
+
+| | Runs (ms) | Median |
+| --- | --- | --- |
+| With hooks | 7841, 7971, 8165, 8346, 8807 | 8165 ms |
+| Without hooks | 7629, 7931, 7784, 7582, 7573 | 7629 ms |
+
+**Median difference: 536 ms** (7%). The hook process itself takes about 10 ms
+(see above), and the recording run had 12 events, so it explains roughly 120 ms.
+The rest is **unexplained**: it may be Claude Code's own cost of running hooks,
+or noise from five runs whose time is mostly API latency. Not investigated.
+
+Also observed in headless mode:
+
+- A Bash command outside `--allowedTools` fired PreToolUse and PermissionRequest
+  and was refused. **No PostToolUse, PostToolUseFailure or PermissionDenied
+  followed.** This is the first observation of a refusal that fires nothing; it
+  is not the same as a person denying a dialog.
+- `session.ended` had `reason: other`.
+- No model was recorded for the session. Whether SessionStart omits it in headless
+  mode has not been checked.

@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -236,4 +238,55 @@ func FuzzNormalize(f *testing.F) {
 			checkValid(t, e)
 		}
 	})
+}
+
+func TestSalvage(t *testing.T) {
+	full := `{"session_id":"s1","hook_event_name":"PostToolUse","tool_name":"Read",` +
+		`"tool_input":{"file_path":"/w/a"},"tool_response":{"content":"tool_use_id \"x\" ` +
+		strings.Repeat("y", 500) + `","tool_use_id":"decoy"},"tool_use_id":"toolu_real","duration_ms":42}`
+	salvaged, err := Salvage([]byte(full[:200]), []byte(full[len(full)-80:]))
+	if err != nil {
+		t.Fatal(err)
+	}
+	e, err := Normalize(salvaged, received)
+	if err != nil {
+		t.Fatal(err)
+	}
+	whole, err := Normalize([]byte(full), received)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e.ID != whole.ID || e.Kind != event.ToolCompleted || e.Tool.Target != "/w/a" || *e.Outcome.DurationMS != 42 {
+		t.Errorf("got %+v %+v from %s", e, e.Tool, salvaged)
+	}
+	for _, bad := range []string{"", "[1", "garbage"} {
+		if _, err := Salvage([]byte(bad), nil); err == nil {
+			t.Errorf("salvaged %q", bad)
+		}
+	}
+}
+
+func TestTestedVersionIsTheNewestFixtureVersion(t *testing.T) {
+	dirs, err := filepath.Glob("testdata/[0-9]*")
+	if err != nil || len(dirs) == 0 {
+		t.Fatal(dirs, err)
+	}
+	// Versions compare numerically part by part.
+	parts := func(v string) []int {
+		var out []int
+		for _, s := range strings.Split(v, ".") {
+			n, err := strconv.Atoi(s)
+			if err != nil {
+				t.Fatal(err)
+			}
+			out = append(out, n)
+		}
+		return out
+	}
+	newest := slices.MaxFunc(dirs, func(a, b string) int {
+		return slices.Compare(parts(filepath.Base(a)), parts(filepath.Base(b)))
+	})
+	if got := filepath.Base(newest); got != TestedVersion {
+		t.Errorf("TestedVersion = %s, newest fixtures are %s", TestedVersion, got)
+	}
 }

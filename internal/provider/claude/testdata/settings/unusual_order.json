@@ -1,0 +1,7 @@
+{
+	"zeta": {"b": [1, {"y": null, "a": true}], "a": "x < y && z \u00e9"},
+	"env": {
+		"PATH": "\/opt\/bin"
+	},
+	"alpha": []
+}

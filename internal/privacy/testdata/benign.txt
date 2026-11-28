@@ -1,0 +1,64 @@
+# None of these lines holds a secret.
+session_id: c1c93016-f1c4-4261-ae53-51d30b49895d
+"id": "1a0d1f13-dce2-40c4-afd3-2f640d003263",
+request_id=req_011ChiEbrUKpCUVl7dxXVTS
+tool_use_id toolu_012jUWfsOJTFDQ74q69dTcad
+02c995f1-abef-4543-ab5d-fce8a981a049
+commit d7ccc7e90a88d519448fb2fc6791ce680ce2b27c
+git checkout 8af6666259bbc471fb3be24a0b80316f688d3e48
+HEAD is now at 1a65c20 Fix the parser
+sha: 11bef2c328a72c5e5b77518b1018f134a069e3fa
+index b8c3bfc..5e740e6 100644
+<img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgeuCjVr5mXcj5RPD9oUsQChx5s4tI10FtdILQvH+nO69othB9KpGzU3HEEmXL1uhLsc4Rr4aKxU3f0BJxrxDwzkl/JwAryNzbi0hSQK/lb09rIFxUeuVaT5jp==">
+data:image/jpeg;base64,/9j/4AAQSkZJRgTFPWhLn/5drcFlCxvnNGdcmyHc7E4nSmwfIp7/JoppZrDDs7YvcX1eYgURZEQ3PZgPsTF2bUnxiP3zcC
+url(data:font/woff2;base64,d09GMgABr1Y6ffeIIemGpb3EfKoNSvphIk7s4pqL0KJFlK6CXzU6M98NdFQCyXYbTuEPP+IKBLhcuiS4hX4TnCt1RTrzJm8Iq0na0p/Yt1Jo)
+W56KTLTYXPa/W4MxMs3WDlQPFPA2bdgG/MN33X7TfS5biDm0VZty1+Z4RlvUOUjNwoLR1uLAy0xh
+icon: nTf0baNaMYmbdzw/Isz0psundmjv+73hbPsETJveImiSy5XcgCYf4gEFCfuwOa6M=
+"integrity": "sha512-1G/iFXC0NZ+cFlwvTWxaLYUoQXQZip2SFXy7KSE3eJdRtEqlzIq47EuVTBZWAM8AD5qH4VFZBqplIXdsNbXlwD==",
+github.com/spf13/cobra v1.10.2 h1:PyniUMyiNlCKqZKTZ7qJwdUS0d7FZTmxLoICfZfu3zM=
+checksum = "4c1957f8db03911731a6b2dc782bdeae16d4f6185578715bbd26944ff770e4b9"
+resolved "https://registry.yarnpkg.com/a/-/a-1.0.0.tgz#447a3d54ec6390bf61189639e35aeeb95210ef2a"
+sha256:83fdf6a0b29872400c49b5539ac5ba7b4b87113c16fdf5924754ec21ef66b01d
+FROM golang@sha256:4921da2e055c90eb6f2aed4c21a9dbf49a067e24bdb7ec83756378368f7e732d
+password = getPassword()
+token := tokenizer.Next()
+const secret = process.env.SECRET_KEY;
+api_key = os.environ["API_KEY"]
+password: ${DB_PASSWORD}
+token: ${{ secrets.GITHUB_TOKEN }}
+secret: {{ .Values.secret }}
+PASSWORD=$1
+if password == "" {
+max_tokens: 4096
+total_tokens=1234567890
+input_tokens: 15, output_tokens: 20
+tokenizer: bert-base-uncased
+password_file: /etc/app/db.password
+secretName: my-app-tls-secret
+token_url = https://auth.example.com/oauth2/token
+func TestPasswordReset(t *testing.T) {
+password: ********
+api_key: <your-api-key>
+secret = config.secrets.primary_v2
+--token-file ~/.config/token
+mytool --password --verbose
+postgres://localhost:5432/app
+https://user@example.com/path
+git@github.com:example/AgentPulse.git
+postgres://user:${PASSWORD}@db/app
+redis://:$REDIS_PASS@cache
+http://127.0.0.1:4318/v1/logs
+see https://example.com:8080/a@b
+disk-usage-report-for-the-whole-cluster
+task-runner-configuration-options
+sk-estimated-something-long-and-kebab
+ASIAN markets opened higher
+AKIAnot a key
+eyJhbGciOiJIUzI1NiJ9 alone is a header
+bearer of bad news
+Authorization: Bearer $TOKEN
+ghp_ is the prefix for personal tokens
+-----BEGIN CERTIFICATE-----
+-----BEGIN PUBLIC KEY-----
+xoxo from the team
+AIza is a Google prefix
