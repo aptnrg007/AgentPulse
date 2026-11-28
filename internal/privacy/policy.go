@@ -65,7 +65,7 @@ func Apply(e *event.Envelope, p Policy) {
 		switch {
 		case hasInput && p.ToolInputs:
 			count(Scan(unescape(c.ToolInput, len(c.ToolInput))))
-			input, n := redactJSON(c.ToolInput)
+			input, n := RedactJSON(c.ToolInput)
 			kept.ToolInput = input
 			redactions += n
 		case hasInput:
@@ -111,9 +111,9 @@ func unescape(data []byte, limit int) string {
 
 var jsonEscapes = strings.NewReplacer(`\\`, `\`, `\"`, `"`, `\/`, `/`, `\n`, "\n", `\r`, "\r", `\t`, "\t")
 
-// redactJSON redacts every string in a JSON document, including a value that is
-// only recognisable as secret from its key. Invalid JSON is dropped.
-func redactJSON(raw json.RawMessage) (json.RawMessage, int) {
+// RedactJSON redacts every string in a JSON document, including a value that is
+// only recognisable as secret from its key. Invalid JSON gives nil.
+func RedactJSON(raw json.RawMessage) (json.RawMessage, int) {
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.UseNumber()
 	var value any

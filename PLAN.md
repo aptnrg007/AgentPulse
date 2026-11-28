@@ -242,7 +242,7 @@ counts; documentation is a lead.
 
 ## P0 — Record real payloads
 
-- [ ] **P0.1 Recorder.** `agentpulse hook record <provider> [--reply JSON]`: writes the payload to `$AGENTPULSE_HOME/raw/<provider>/<event>/`, with every string redacted first, and the names of the provider's environment variables. Exit 0; stdout only what `--reply` says. A script prints each provider's registration.
+- [x] **P0.1 Recorder.** `agentpulse hook record <provider> [--reply JSON]`: writes the payload to `$AGENTPULSE_HOME/raw/<provider>/<event>/`, with every string redacted first, and the names of the provider's environment variables. Exit 0; stdout only what `--reply` says. A script prints each provider's registration.
 - [ ] **P0.2 Recordings.** Human step: upgrade Codex, install Antigravity (`agy`) and Grok Build, run the scripted sessions.
 - [ ] **P0.3 Fixtures and findings.** Anonymize into `internal/provider/<id>/testdata/<version>/`; write `docs/providers/<name>.md`. Answer: neutral stdout per event (Antigravity especially); token semantics against a total; trust; whether Grok runs Claude's hooks and how its payload is told apart.
 
