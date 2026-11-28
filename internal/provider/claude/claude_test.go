@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -261,5 +263,30 @@ func TestSalvage(t *testing.T) {
 		if _, err := Salvage([]byte(bad), nil); err == nil {
 			t.Errorf("salvaged %q", bad)
 		}
+	}
+}
+
+func TestTestedVersionIsTheNewestFixtureVersion(t *testing.T) {
+	dirs, err := filepath.Glob("testdata/[0-9]*")
+	if err != nil || len(dirs) == 0 {
+		t.Fatal(dirs, err)
+	}
+	// Versions compare numerically part by part.
+	parts := func(v string) []int {
+		var out []int
+		for _, s := range strings.Split(v, ".") {
+			n, err := strconv.Atoi(s)
+			if err != nil {
+				t.Fatal(err)
+			}
+			out = append(out, n)
+		}
+		return out
+	}
+	newest := slices.MaxFunc(dirs, func(a, b string) int {
+		return slices.Compare(parts(filepath.Base(a)), parts(filepath.Base(b)))
+	})
+	if got := filepath.Base(newest); got != TestedVersion {
+		t.Errorf("TestedVersion = %s, newest fixtures are %s", TestedVersion, got)
 	}
 }

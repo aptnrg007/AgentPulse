@@ -16,6 +16,9 @@ import (
 // Provider is the provider name in envelopes.
 const Provider = "claude_code"
 
+// TestedVersion is the newest Claude Code version with recorded fixtures.
+const TestedVersion = "2.1.332"
+
 // payload holds the fields AgentPulse reads. Others are ignored.
 type payload struct {
 	HookEventName  string `json:"hook_event_name"`

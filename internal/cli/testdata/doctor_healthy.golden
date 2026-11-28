@@ -1,0 +1,8 @@
+✓ hook binary: $DIR/bin/agentpulse
+✓ hook events: all 15 registered
+✓ hooks enabled: disableAllHooks is not set
+✓ managed settings: hooks are not restricted
+✓ database: quick_check passed, 20 events
+✓ last event: 2026-11-28 09:02:00
+✓ spool: empty
+✓ claude version: 2.1.332 (tested up to 2.1.332)

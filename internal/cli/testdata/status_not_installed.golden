@@ -1,0 +1,7 @@
+Database    $DIR/agentpulse/agentpulse.db
+Size        N KB
+Sessions    2
+Events      20
+Last event  2026-11-28 09:02:00
+Spool       0 files waiting
+Hooks       not installed (run: agentpulse install claude)

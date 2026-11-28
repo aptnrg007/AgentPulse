@@ -1,0 +1,3 @@
+STARTED              DURATION  PROJECT  STATUS     PROMPTS  TOOLS  ERRORS  MODEL              ID
+-                    -         -        abandoned  1        0      0       -                  bbbbbbbb
+2026-11-28 09:00:00  1m30s     shop     ended      1        5      1       claude-sonnet-5-5  aaaaaaaa

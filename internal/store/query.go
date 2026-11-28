@@ -212,3 +212,35 @@ func (s *Store) ListEvents(ctx context.Context, f EventFilter) ([]event.Envelope
 	slices.Reverse(out)
 	return out, nil
 }
+
+// Stats summarizes the database.
+type Stats struct {
+	Events, Sessions int
+	LastEvent        time.Time // zero if there is none
+}
+
+// Stats counts what is stored.
+func (s *Store) Stats(ctx context.Context) (Stats, error) {
+	var v Stats
+	var last sql.NullInt64
+	err := s.db.QueryRowContext(ctx, `SELECT
+		(SELECT count(*) FROM events), (SELECT count(*) FROM sessions), (SELECT max(ts) FROM events)`).
+		Scan(&v.Events, &v.Sessions, &last)
+	if err != nil {
+		return v, fmt.Errorf("read stats: %w", err)
+	}
+	v.LastEvent = millis(last)
+	return v, nil
+}
+
+// QuickCheck runs SQLite's integrity check.
+func (s *Store) QuickCheck(ctx context.Context) error {
+	var result string
+	if err := s.db.QueryRowContext(ctx, "PRAGMA quick_check(1)").Scan(&result); err != nil {
+		return fmt.Errorf("quick_check: %w", err)
+	}
+	if result != "ok" {
+		return fmt.Errorf("quick_check: %s", result)
+	}
+	return nil
+}

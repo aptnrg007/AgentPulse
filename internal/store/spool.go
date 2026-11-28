@@ -127,6 +127,11 @@ func lockFile(path string, flag int) (*os.File, error) {
 	return f, nil
 }
 
+// RejectedPath is where spool lines that can never be stored are kept.
+func RejectedPath(home string) string {
+	return filepath.Join(home, spoolDir, rejectedFile)
+}
+
 // ReplayResult says what a replay did.
 type ReplayResult struct {
 	Ingested, Rejected int

@@ -1,0 +1,2 @@
+TIME                 SESSION   KIND         TOOL  TARGET
+2026-11-28 09:00:08  aaaaaaaa  tool.failed  Bash  python3 -m unittest

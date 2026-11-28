@@ -160,7 +160,7 @@ Counters are incremented only when the event insert actually inserted a row (che
   - Ownership: a handler is AgentPulse's if its `command` basename is `agentpulse` and its args start with `hook`. Uninstall removes only those handlers, drops groups and event keys that become empty, and removes `hooks` only if it becomes empty.
   - Safety: refuse on invalid JSON; back up to `<file>.agentpulse-bak.<unix>` (keep the last 5); write temp then rename, keeping file mode; re-read and verify after writing; abort if the file's mtime changed between read and write. `--dry-run` prints a unified diff. Install is idempotent (a second run reports "already installed").
   - AC: golden tests with these fixtures: missing file, `{}`, existing user hooks on the same events, existing AgentPulse hooks with an old binary path (install updates the path), unusual key order with nested objects, malformed JSON (refused). An install-then-uninstall round trip on each valid fixture is byte-identical to the original.
-- [ ] **1.8 Read CLI and health.**
+- [x] **1.8 Read CLI and health.**
   - `sessions list [--project] [--since 7d] [--limit 20] [--json]` shows: started, duration, project name, status, prompts, tools, errors, model, short id.
   - `sessions show <id-or-prefix> [--json]` shows a header plus a timeline (`HH:MM:SS  kind  tool  target  status  duration`), with subagent events indented (grouped by `agent_id`).
   - `events list [--session] [--kind] [--since] [--limit] [--json]`.
