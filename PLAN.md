@@ -1,0 +1,224 @@
+# AgentPulse — Implementation Plan
+
+Goal of v0.1.0: **a developer installs AgentPulse, uses Claude Code, and can see their sessions, tool activity, usage and security findings locally.**
+
+The first target is narrower: **M1 is done when `agentpulse install claude` followed by a normal Claude Code session shows up in `agentpulse sessions list` and `agentpulse sessions show <id>`.**
+
+Rules: one task at a time, tick it when its acceptance criteria pass, and **stop for review at the end of each milestone** (see CLAUDE.md).
+
+Status: M0 in progress.
+
+---
+
+## Architecture (target)
+
+```
+Claude Code ──hooks (stdin JSON)──▶ agentpulse hook ──insert──▶ SQLite (WAL) ◀──read── CLI
+     │                                   │ on error                ▲   ▲
+     │                                   ▼                         │   │
+     │                              spool/*.jsonl ───replay────────┘   │ read/write
+     │                                                                 │
+     └──OTLP/HTTP (tokens, cost, model)──▶ agentpulse serve (M2) ──────┘──API/SSE──▶ Dashboard
+```
+
+- `agentpulse hook claude` is short-lived, runs once per hook event, and is the only Phase 1 writer.
+- `agentpulse serve` (M2) is long-running: OTLP receiver, JSON API, SSE and the embedded dashboard.
+- SQLite is the only place they meet. Collection never depends on `serve` running.
+
+Packages, each created by the milestone that first needs it:
+
+```
+cmd/agentpulse/main.go
+internal/config/           M1  paths, TOML config, validation
+internal/event/            M1  v0 envelope, kinds, categories, IDs, JSON Schema
+internal/privacy/          M1  secret detectors, redaction, capture policy
+internal/provider/claude/  M1  payload types, adapter, settings install/uninstall, testdata/
+internal/store/            M1  SQLite, migrations, queries, spool
+internal/hook/             M1  hot path
+internal/cli/              M1  cobra commands
+internal/server/           M2  API, SSE, OTLP receiver, embedded web assets
+internal/usage/            M2  rollups, pricing.json, estimates
+internal/security/         M3  rules, shell parsing, findings
+web/                       M2  React + Vite + TS
+docs/                      architecture.md, event-schema.md, privacy.md, claude-integration.md
+```
+
+---
+
+## M0 — Payload recording spike (1–2 days)
+
+Purpose: replace assumptions with real payloads before any schema is final. Code in M0 may be throwaway, except the fixtures.
+
+- [x] **0.1 Repo bootstrap.** `go mod init`, `cmd/agentpulse/main.go`, Makefile (`build`, `test`, `lint`), `.gitignore` (`bin/`, `*.db`), Apache 2.0 LICENSE (already in the initial commit), short README.
+  - AC: `make build test lint` passes on an empty project.
+- [ ] **0.2 Recorder.** `agentpulse hook record` reads stdin (4 MB cap) and writes `$AGENTPULSE_HOME/raw/<hook_event_name>/<unix_ms>.json` containing `{"received_at": …, "claude_version": <from env if any, else null>, "payload": <raw>}`. It always exits 0 with empty stdout.
+  - Also write `scripts/register-recorder.sh`, which prints (does not apply) the settings JSON registering the recorder for these 15 events: SessionStart, SessionEnd, UserPromptSubmit, PreToolUse, PostToolUse, PostToolUseFailure, PermissionRequest, PermissionDenied, SubagentStart, SubagentStop, Stop, StopFailure, PreCompact, PostCompact, Notification. Use matcher `"*"` where matchers apply, and exec form (`command` = absolute binary path, `args: ["hook","record"]`, `timeout: 5`).
+  - AC: unit test covering stdin to file, oversized input truncation, and a garbage-input-still-exits-0 case.
+  - **Human step:** I'll add the config to `~/.claude/settings.json` by hand and run 3 or more sessions: a normal edit/test loop, a subagent, a denied permission, a failing Bash command, `/clear`, `/compact`. I'll also record `claude --version`.
+- [ ] **0.3 Anonymizer.** `scripts/anonymize` (a Go program under `scripts/anonymize/`) copies `raw/` into `internal/provider/claude/testdata/<claude-version>/<event>/NN.json`. It replaces the home dir, username and hostname with placeholders, replaces prompt text and file contents with lorem text of the same length, keeps `tool_name`, the structure and IDs, and plants 3 fake secrets (an AWS-key-shaped string, a GitHub token and a PEM header) into one prompt and one Read response so later redaction tests have real-shaped inputs.
+  - AC: `grep -r "<my username>"` over testdata finds nothing. At least one fixture exists per event type observed.
+- [ ] **0.4 OTel probe.** Write a throwaway `scripts/otlp-dump/`, an HTTP server on 127.0.0.1:4318 that accepts `/v1/logs` and `/v1/metrics` (protobuf, decoded with `go.opentelemetry.io/proto/otlp`) and prints attributes as JSON. Run Claude Code with these in user-scope settings `env`: `CLAUDE_CODE_ENABLE_TELEMETRY=1`, `OTEL_LOGS_EXPORTER=otlp`, `OTEL_METRICS_EXPORTER=otlp`, `OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf`, `OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318`, `OTEL_LOGS_EXPORT_INTERVAL=2000`.
+  - AC: save 2–3 anonymized OTLP samples to `internal/provider/claude/testdata/otel/`.
+- [ ] **0.5 Findings write-up.** Create `docs/claude-integration.md` with a table per event (fields actually seen, optional vs always present), plus answers to these questions:
+  1. Does `session.id` in OTel equal the hook `session_id`?
+  2. Does user-scope `env` enable telemetry?
+  3. Does `api_request` carry `prompt.id`, `model` and all four token counts?
+  4. What do `tool_response` shapes look like for Read, Write, Edit, Bash and Grep?
+  5. Does PermissionRequest give any way to correlate with `tool_use_id`?
+  6. Does PreToolUse fire for a tool the user then denies?
+  7. Do running sessions pick up settings.json hook changes without a restart?
+  - Propose any PLAN.md edits needed.
+
+**⏸ STOP — review M0 findings before M1.**
+
+---
+
+## M1 — Collection foundation
+
+### Event envelope (v0) — implement exactly this unless M0 says otherwise
+
+```json
+{
+  "spec": "agentpulse.event/v0",
+  "id": "evt_…",
+  "time": "2026-11-28T10:30:25.412Z",
+  "provider": { "name": "claude_code", "version": "2.1.301" },
+  "session_id": "claude_code:<provider session id>",
+  "project": { "id": "prj_…", "root": "/abs/path" },
+  "kind": "tool.completed",
+  "correlation": { "prompt_id": "…", "tool_use_id": "…", "agent_id": null, "agent_type": null },
+  "tool": { "name": "Bash", "category": "shell", "target": "go test ./...", "mcp_server": null },
+  "outcome": { "status": "ok", "duration_ms": 2840, "error": null },
+  "privacy": { "content_captured": false, "redactions": 0, "detector_hits": [] },
+  "provider_data": { "hook_event_name": "PostToolUse", "permission_mode": "default" }
+}
+```
+
+- **Kinds:** `session.started`, `session.ended`, `prompt.submitted`, `tool.started`, `tool.completed`, `tool.failed`, `permission.requested`, `permission.denied`, `agent.started`, `agent.stopped`, `turn.completed`, `turn.failed`, `context.compacted`, `notification`, `provider.unknown`. From M2: `usage.api_request`, `permission.decided`.
+- **Hook to kind mapping:** SessionStart→session.started, SessionEnd→session.ended, UserPromptSubmit→prompt.submitted, PreToolUse→tool.started, PostToolUse→tool.completed, PostToolUseFailure→tool.failed, PermissionRequest→permission.requested, PermissionDenied→permission.denied, SubagentStart→agent.started, SubagentStop→agent.stopped, Stop→turn.completed, StopFailure→turn.failed, PreCompact/PostCompact→context.compacted (`provider_data.phase` = pre or post), Notification→notification, anything else→provider.unknown.
+- **Tool categories:** Bash→`shell`; Read→`file.read`; Write, Edit, MultiEdit, NotebookEdit→`file.write`; Grep, Glob→`search`; WebFetch, WebSearch→`web`; Task/Agent→`agent`; `mcp__*`→`mcp`; TaskCreate and similar→`task`; otherwise `other`.
+- **`target`:** file tools give `file_path`. Shell gives the redacted `command` truncated to 512 bytes. Search gives the pattern (redacted). Web gives the URL host. MCP gives `server/tool`.
+- **IDs:** for tool events, `evt_` + lowercase base32(sha256("claude_code|"+session+"|"+kind+"|"+tool_use_id))[:26]. For prompt.submitted, use the same with `prompt_id`. For everything else, use a ULID. Deterministic IDs make a replayed spool idempotent.
+- **Project:** walk up from `cwd` to the first directory containing `.git`; if none, use `cwd`. `id` = `prj_` + base32(sha256(abs root))[:16]. Compute this only on session.started, or when the session row has no project yet, and cache it on the session row. Never shell out to `git` in tool hooks.
+
+### SQLite (migration 0001)
+
+```sql
+CREATE TABLE projects (
+  id TEXT PRIMARY KEY, root_path TEXT NOT NULL UNIQUE, name TEXT,
+  first_seen INTEGER NOT NULL, last_seen INTEGER NOT NULL
+);
+CREATE TABLE sessions (
+  id TEXT PRIMARY KEY, provider TEXT NOT NULL, project_id TEXT REFERENCES projects(id),
+  started_at INTEGER, ended_at INTEGER, last_event_at INTEGER NOT NULL,
+  end_reason TEXT, status TEXT NOT NULL DEFAULT 'active',  -- active | ended | abandoned
+  model TEXT, cwd TEXT, transcript_path TEXT, git_head_start TEXT, git_head_end TEXT,
+  prompt_count INTEGER NOT NULL DEFAULT 0, tool_count INTEGER NOT NULL DEFAULT 0,
+  error_count INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX sessions_project_time ON sessions(project_id, last_event_at);
+CREATE INDEX sessions_time ON sessions(last_event_at);
+CREATE TABLE events (
+  id TEXT PRIMARY KEY, session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+  ts INTEGER NOT NULL, kind TEXT NOT NULL,
+  tool_name TEXT, tool_category TEXT, tool_use_id TEXT, prompt_id TEXT, agent_id TEXT,
+  target TEXT, status TEXT, duration_ms INTEGER,
+  body TEXT NOT NULL,            -- full redacted envelope JSON
+  ingested_at INTEGER NOT NULL
+);
+CREATE INDEX events_session_ts ON events(session_id, ts);
+CREATE INDEX events_ts ON events(ts);
+CREATE INDEX events_kind_ts ON events(kind, ts);
+CREATE INDEX events_tool_use ON events(tool_use_id) WHERE tool_use_id IS NOT NULL;
+```
+
+Counters are incremented only when the event insert actually inserted a row (check `RowsAffected`), inside the same transaction. A session with no event for longer than `session_idle_timeout` (default 2h) and no session.ended is reported as `abandoned` at query time; it is not written.
+
+### Tasks
+
+- [ ] **1.1 Config and paths.** `internal/config`: resolve `AGENTPULSE_HOME`, load `config.toml` with defaults, reject unknown keys. Initial keys: `[capture] prompts = false, tool_inputs = false`, `[hook] deadline_ms = 250, max_stdin_bytes = 4194304, scan_response_bytes = 262144`, `[sessions] idle_timeout = "2h"`, `[log] level = "info"`. CLI: `agentpulse version`, `agentpulse config show`, `agentpulse config path`.
+  - AC: table tests for defaults, overrides, unknown key error, and a bad duration error.
+- [ ] **1.2 Event package.** Types, kind and category constants, ID derivation, `Validate()`, and `docs/event-schema.md` + `internal/event/schema.json` (JSON Schema 2020-12).
+  - AC: round-trip test. ID derivation is deterministic. Every fixture-derived envelope validates against schema.json (pick a small validator library or a hand-written check; ask before adding a dependency).
+- [ ] **1.3 Claude adapter.** `provider/claude`: decode the payload into typed structs that tolerate unknown fields. `Normalize(payload []byte, receivedAt time.Time) (event.Envelope, error)`. Pure: no I/O, no clock.
+  - AC: golden test per fixture (`testdata/…/*.json` → `*.golden.json`). Unknown hook names give `provider.unknown`. `FuzzNormalize` runs 30 s without panics.
+- [ ] **1.4 Privacy.** `privacy.Scan(s string) []Hit` and `privacy.Redact(s string) (string, int)`.
+  - Detectors: AWS access key ID, AWS secret in assignment context, GitHub tokens (ghp_, gho_, ghs_, github_pat_), Slack tokens, Stripe keys, Google API key, OpenAI/Anthropic-style keys (`sk-…`, `sk-ant-…`), JWTs, PEM private key blocks, DB URLs with an inline password (`postgres://u:p@`), generic `password|secret|token|api_key = <value>` with an entropy threshold. Write the rules in Go with clear IDs (`secret.aws_access_key`, …).
+  - Redaction keeps the first 4 characters plus `…[REDACTED:<rule>]`.
+  - The capture policy applies config to the envelope: it drops prompt and tool-input content unless enabled, scans `tool_response` up to `scan_response_bytes`, and records `detector_hits` (rule IDs and counts only), never the content.
+  - AC: `testdata/secrets.txt` with 50+ positive lines and `testdata/benign.txt` with 50+ negatives (UUIDs, git SHAs, base64 images, lockfile hashes). 100% of positives redacted, at most 5% false positives. Benchmark: Scan on 256 KB under 5 ms.
+- [ ] **1.5 Store.** `store.Open(ctx, path)` sets pragmas and runs migrations. `store.Ingest(ctx, env)` upserts the project and session, inserts the event (`INSERT OR IGNORE`), and updates counters and session fields (started_at, ended_at, end_reason, model, cwd, transcript_path, last_event_at) in one transaction. Spool: `AppendSpool(env)` uses `O_APPEND` plus `flock`; `ReplaySpool(ctx)` ingests and then deletes fully replayed files, keeping a file on partial failure. Queries for the CLI: list sessions (filters: project, since, status, limit), get a session, list events (filters: session, kind, since, limit).
+  - AC: 50 goroutines and, separately, 20 OS processes (test helper binary) each ingest 50 events, giving exactly the expected rows and counters with no `SQLITE_BUSY` surfacing. Replaying the same spool twice gives the same row count. Migrations are idempotent.
+- [ ] **1.6 Hook hot path.** `agentpulse hook claude`: `recover`, context deadline, read stdin with the cap, Normalize, privacy policy, Ingest; on any error or deadline, AppendSpool; on spool failure, log and give up. Opportunistically replay at most 1 spool file per run when `spool/` is non-empty and time remains (under 100 ms left: skip). Always exit 0 and never print.
+  - AC: integration test feeding every fixture through the real binary. A benchmark harness `scripts/bench-hook.sh` runs 1000 sequential invocations with the largest PostToolUse fixture and reports p50/p95/p99; the target is **p99 < 50 ms**, recorded in docs/claude-integration.md. With the DB file made read-only, events land in the spool; after restoring permissions, the next hook run or `agentpulse status` replays them. A grep over the DB, spool and logs for the 3 planted secrets finds nothing.
+- [ ] **1.7 Install and uninstall.** `agentpulse install claude [--project] [--dry-run]` and `agentpulse uninstall claude [--project] [--dry-run]`.
+  - Targets: user scope `~/.claude/settings.json`; with `--project`, `./.claude/settings.local.json`. Respect `CLAUDE_CONFIG_DIR` if set.
+  - Use gjson/sjson for edits so unrelated bytes stay untouched. Add one handler group per event: matcher `"*"` for tool events and omitted for the others, exec form with the absolute path from `os.Executable()` (symlinks resolved), `args: ["hook","claude"]`, `timeout: 5`.
+  - Ownership: a handler is AgentPulse's if its `command` basename is `agentpulse` and its args start with `hook`. Uninstall removes only those handlers, drops groups and event keys that become empty, and removes `hooks` only if it becomes empty.
+  - Safety: refuse on invalid JSON; back up to `<file>.agentpulse-bak.<unix>` (keep the last 5); write temp then rename, keeping file mode; re-read and verify after writing; abort if the file's mtime changed between read and write. `--dry-run` prints a unified diff. Install is idempotent (a second run reports "already installed").
+  - AC: golden tests with these fixtures: missing file, `{}`, existing user hooks on the same events, existing AgentPulse hooks with an old binary path (install updates the path), unusual key order with nested objects, malformed JSON (refused). An install-then-uninstall round trip on each valid fixture is byte-identical to the original.
+- [ ] **1.8 Read CLI and health.**
+  - `sessions list [--project] [--since 7d] [--limit 20] [--json]` shows: started, duration, project name, status, prompts, tools, errors, model, short id.
+  - `sessions show <id-or-prefix> [--json]` shows a header plus a timeline (`HH:MM:SS  kind  tool  target  status  duration`), with subagent events indented.
+  - `events list [--session] [--kind] [--since] [--limit] [--json]`.
+  - `status` replays the spool, then shows the DB path and size, event and session counts, the last event time, the spool backlog, and whether hooks are installed.
+  - `doctor` runs checks with ✓/✗ and a fix hint: binary path in settings exists and matches; all 15 events registered; `disableAllHooks` not true in user, project or local settings; managed settings `allowManagedHooksOnly` (check the platform paths and warn); DB `PRAGMA quick_check`; spool backlog; last event older than 7 days (warn); `claude --version` vs the newest fixture version (warn if newer).
+  - AC: golden output tests on a seeded DB. Each doctor failure mode has a test that produces a ✗.
+- [ ] **1.9 End-to-end.** `scripts/e2e.sh` creates a temp git repo with a small Go file, runs `agentpulse install claude --project`, runs `claude -p "Read main.go, add a comment, then run go vet"` with `--permission-mode acceptEdits` and the needed allowed tools, then asserts via `agentpulse events list --json` that session.started, prompt.submitted, at least one tool.started/tool.completed pair with the same tool_use_id, a file.write event and a turn.completed exist. Then uninstall and confirm the settings file is restored.
+  - Also run the same prompt 5 times with hooks and 5 times without, and report the median wall-time difference.
+  - AC: passes locally. Results go in docs/claude-integration.md.
+- [ ] **1.10 Docs.** README quick start (install, run Claude, `sessions list`), `docs/privacy.md` (what is captured by default, what's opt-in, what is never stored), and a short `docs/architecture.md`.
+
+**⏸ STOP — milestone review.** Demo: install, real session, `sessions show`.
+
+---
+
+## M2 — `serve`, usage and dashboard (detailed at the M1 review)
+
+- [ ] 2.1 `agentpulse serve [--port 7777]`: 127.0.0.1 only, random access token printed as a URL, graceful shutdown, spool replay on start.
+- [ ] 2.2 OTLP/HTTP receiver on 127.0.0.1:4318 (`/v1/logs`, `/v1/metrics`, protobuf): map `claude_code.api_request` into the `api_requests` table (migration 0002, keyed by `request_id`) and `claude_code.tool_decision` into `permission.decided` events. Ignore everything else.
+- [ ] 2.3 `install claude --usage` writes the OTel env vars into settings `env` (same surgical editing rules); uninstall removes only those keys.
+- [ ] 2.4 `internal/usage`: daily and weekly rollups by model, project and session. Embedded `pricing.json` (per-model input, output, cache-read and cache-write $/MTok, `source_url`, `effective_date`) with a user override at `$AGENTPULSE_HOME/pricing.json`. Two figures, both labelled: "Claude Code-reported estimate" (sum of `cost_usd`) and "pricing-table estimate". Show coverage: sessions with versus without usage data.
+- [ ] 2.5 JSON API: `/api/overview`, `/api/sessions`, `/api/sessions/:id`, `/api/sessions/:id/events`, `/api/usage`, `/api/events/stream` (SSE). Typed, with a generated TS types file or a hand-kept `web/src/types/api.ts`.
+- [ ] 2.6 `web/`: Overview, Sessions (searchable list), Session detail (timeline with expandable events and filters), Usage (daily chart, model distribution, tokens, estimated cost). Loading, empty and error states. Recharts.
+- [ ] 2.7 Optional, behind `[usage] transcript_backfill = true`: parse `transcript_path` JSONL for sessions with no OTel data. Rows get `source = 'transcript'` and are labelled in the UI.
+- AC: a week of activity is understandable without the CLI. Token totals match Claude Code's `/cost` within 1% for sessions recorded while `serve` was running.
+
+**⏸ STOP — milestone review.**
+
+## M3 — Security engine
+
+- [ ] Rules in embedded `rules/*.toml`, overridable: `id`, `category` (secret | dangerous_command | sensitive_file), `severity` (critical | high | medium | low | info), `applies_to` (tool categories), `match` (command AST pattern | path glob | detector id), `remediation`.
+- [ ] Parse shell commands with `mvdan.cc/sh/v3/syntax`, including `bash -c`, `sh -c`, `&&`/`;`/pipes, `xargs`, `sudo` and `env` prefixes. Initial rules: `rm -rf` on `/`, `~`, `$HOME` or `*` (critical) and on other paths (medium); `git push --force`/`-f` to main/master (high); `git reset --hard` and `git clean -fdx` (medium); `terraform destroy`, `kubectl delete`, `DROP DATABASE|TABLE` via psql/mysql/sqlite3 (high); `chmod -R 777` (medium); `curl|wget … | sh` (high).
+- [ ] Context: only `shell` `tool_input.command` counts as execution. The same text in Write/Edit content is at most `info`.
+- [ ] Sensitive paths: `.env*`, `~/.ssh/*`, `~/.aws/credentials`, `~/.config/gcloud/*`, `~/.kube/config`, `*.pem`, `*.key`, `id_rsa*`, `.npmrc`, `.pypirc`, `.netrc`.
+- [ ] Findings are created at ingest in the hook (rules are cheap) and stored in the `findings` table (migration 0003). The fingerprint is HMAC-SHA256 with a per-install key in `$AGENTPULSE_HOME/key`. Add `security scan` (re-run rules over history, idempotent), `security findings list|ack|dismiss`, and the Security dashboard page.
+- AC: a session that reads a planted `.env` and runs `git push --force origin main` yields the expected findings, with no raw secret anywhere (grep test over DB, spool and logs). The same strings written into a fixture file stay `info`.
+
+**⏸ STOP — milestone review.**
+
+## M4 — Investigation
+
+- [ ] Record `git rev-parse HEAD` at session start and end (start: in SessionStart within the deadline; end: on the first Stop after it, not in SessionEnd). Diff on demand in the UI via `git diff`.
+- [ ] FTS5 index over `target` and finding evidence; timeline filters (kind, tool, severity, project, date, session).
+- [ ] Finding to event to surrounding context navigation; session export as JSONL of envelopes.
+
+## M5 — Hardening and v0.1.0
+
+- [ ] Retention (`[retention] days = 90`, pruning at most once per day from the hook or serve), `sessions delete <id>`, `data clear` (with confirmation), `VACUUM` command.
+- [ ] Recovery tests (corrupt spool line, DB locked, disk full simulation), a performance test in CI, config validation messages.
+- [ ] goreleaser: darwin and linux, amd64 and arm64, checksums. Install docs, security docs, example configs. Tag v0.1.0.
+
+---
+
+## Defaults chosen for open decisions (revisit at reviews)
+
+| Decision | Default | Revisit when |
+| --- | --- | --- |
+| Sync or async hooks | Sync with a 250 ms internal deadline | M1 benchmark p99 > 50 ms |
+| Usage when `serve` is down | Lost, coverage shown in the UI; transcript backfill optional | M2 review |
+| Persist tool_response | Never; scan transiently | — |
+| Snapshot uncommitted work (`git stash create`) | Off | M4 |
+| Project identity | Git root path | Users move repos |
+| Install mechanism | settings.json edits; Claude Code plugin in v0.2 | After v0.1 |
+| Windows | Unsupported in v0.1 | After v0.1 |
