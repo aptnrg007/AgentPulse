@@ -316,3 +316,10 @@ On macOS only the automated tests have run. AgentPulse has not been used with
 Claude Code there. A file size limit does not stop an append on that runner, so
 the simulated full disk test is skipped on macOS.
 
+## Other agents that run Claude's hooks
+
+**Documented by xAI, not yet observed.** Grok Build runs the hooks in
+`~/.claude/settings.json` by default. `hook claude` records nothing when
+`GROK_HOOK_EVENT` is set or the payload has `hookEventName`. P0 must confirm both
+on a real Grok session. v0.1.0 has no such check, so with it installed Grok
+sessions may appear as Claude Code's.

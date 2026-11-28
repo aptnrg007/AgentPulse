@@ -250,8 +250,9 @@ counts; documentation is a lead.
 
 - [x] **P1.1** `internal/settings`: the JSON splicer, diff and backup/atomic write, moved out of the Claude adapter.
 - [x] **P1.2** `internal/provider` with a static registry; Claude behind it; one shared hook pipeline; `install`, `status` and `doctor` by provider.
-- [ ] **P1.3** Grok guard: `hook claude` records nothing for a Grok payload.
-- AC: existing tests and golden files pass unchanged; a v0.1.0 install still records.
+- [x] **P1.3** Grok guard: `hook claude` records nothing for a Grok payload. Built from xAI's documentation; P0.3 must confirm it on a real session.
+- AC: existing tests and golden files pass unchanged; a v0.1.0 install still records. Met: golden files are unchanged and a v0.1.0 binary upgraded in place kept recording. Test code changed only where functions moved or `Run` gained its provider.
+- Left until a second provider needs it: the Claude field names in `security.Capture` (P3), the telemetry parser in `serve` (P5), `Reply` (P3 or P4).
 
 ## P2 — Schema v1, database, capabilities
 

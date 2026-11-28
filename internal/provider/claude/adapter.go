@@ -59,6 +59,21 @@ func (Adapter) Normalize(payload []byte, receivedAt time.Time) (event.Envelope, 
 	return Normalize(payload, receivedAt)
 }
 
+// Foreign recognises Grok Build, which runs the hooks in Claude's settings by
+// default: it names the event in GROK_HOOK_EVENT and in a camel-case field that
+// Claude Code never sends. Taken from Grok's documentation, not yet seen here.
+func (Adapter) Foreign(payload []byte, getenv func(string) string) bool {
+	if getenv("GROK_HOOK_EVENT") != "" {
+		return true
+	}
+	var p map[string]json.RawMessage // exact keys, unlike a struct
+	if json.Unmarshal(payload, &p) != nil {
+		return false // Normalize says what is wrong with it
+	}
+	_, found := p["hookEventName"]
+	return found
+}
+
 func (Adapter) Salvage(head, tail []byte) ([]byte, error) { return Salvage(head, tail) }
 
 var (

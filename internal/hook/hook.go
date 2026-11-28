@@ -35,6 +35,9 @@ const (
 	gitTimeout = 60 * time.Millisecond
 )
 
+// errForeign marks a payload that belongs to another agent.
+var errForeign = errors.New("payload is from another agent")
+
 // Run handles one hook invocation. Failures are logged, never returned.
 func Run(ctx context.Context, p provider.Provider, stdin io.Reader) {
 	start := time.Now()
@@ -87,7 +90,11 @@ func Run(ctx context.Context, p provider.Provider, stdin io.Reader) {
 			err = work.Err()
 		}
 	}
-	if err == nil {
+	switch {
+	case err == nil:
+		return
+	case errors.Is(err, errForeign):
+		logger.Debug("ignored a payload from another agent", "provider", p.ID())
 		return
 	}
 	if h.stored.Load() {
@@ -205,6 +212,9 @@ func (h *handler) read(stdin io.Reader) (event.Envelope, error) {
 		}
 	}
 
+	if h.provider.Foreign(payload, os.Getenv) {
+		return event.Envelope{}, errForeign
+	}
 	e, err := h.provider.Normalize(payload, receivedAt)
 	if err != nil {
 		return event.Envelope{}, err

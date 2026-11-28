@@ -179,6 +179,44 @@ func TestRunRecoversFromPanics(t *testing.T) {
 	}
 }
 
+// Grok Build runs the hooks in Claude's settings: none of that may be recorded
+// as Claude Code.
+func TestRunIgnoresGrok(t *testing.T) {
+	claudeShaped := `{"session_id":"s1","hook_event_name":"Stop"}`
+	grokShaped := `{"hookEventName":"pre_tool_use","sessionId":"s1","session_id":"s1",` +
+		`"hook_event_name":"PreToolUse","toolInput":{"command":"TOPSECRET"}}`
+	for _, tt := range []struct {
+		name, env, payload string
+		want               int
+	}{
+		{"grok payload", "", grokShaped, 0},
+		{"grok environment", "PreToolUse", claudeShaped, 0},
+		{"grok payload too large", "", grokShaped[:len(grokShaped)-1] + `,"x":"` + strings.Repeat("y", 2000) + `"}`, 0},
+		{"claude", "", claudeShaped, 1},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			home := newHome(t, "[hook]\ndeadline_ms = 5000\nmax_stdin_bytes = 1000\n")
+			t.Setenv("GROK_HOOK_EVENT", tt.env)
+			run(tt.payload)
+			if s := spooled(t, home); s != "" {
+				t.Errorf("spooled: %s", s)
+			}
+			if tt.want == 0 {
+				if _, err := os.Stat(filepath.Join(home, store.DBFile)); !os.IsNotExist(err) {
+					t.Errorf("the database was touched: %v", err)
+				}
+				if log := logged(t, home); log != "" {
+					t.Errorf("log = %s", log)
+				}
+				return
+			}
+			if got := events(t, home); len(got) != tt.want {
+				t.Errorf("%d events", len(got))
+			}
+		})
+	}
+}
+
 func TestRunBrokenConfigStillRecordsAndCapturesNothing(t *testing.T) {
 	home := newHome(t, "[capture]\nprompts = true\nnonsense = 1\n")
 	run(`{"session_id":"s1","hook_event_name":"UserPromptSubmit","prompt_id":"p","prompt":"TOPSECRET"}`)

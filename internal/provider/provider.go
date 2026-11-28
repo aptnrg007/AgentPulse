@@ -23,6 +23,9 @@ type Provider interface {
 	// Normalize turns a hook payload into an envelope that has not been
 	// through the privacy policy. It does no I/O.
 	Normalize(payload []byte, receivedAt time.Time) (event.Envelope, error)
+	// Foreign reports that a payload is from another agent that runs this one's
+	// hooks. Nothing of it is recorded.
+	Foreign(payload []byte, getenv func(string) string) bool
 	// Salvage rebuilds a payload too large to keep, from its ends.
 	Salvage(head, tail []byte) ([]byte, error)
 	// Version is the agent's version, if its hook environment says.

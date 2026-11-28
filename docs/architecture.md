@@ -20,8 +20,9 @@ Claude Code ──telemetry (OTLP/HTTP)──▶ serve :4318 ──▶ SQLite �
 ## The hook
 
 1. Read stdin, up to `max_stdin_bytes`.
-2. `provider/claude.Normalize`: payload to a v0 envelope
-   ([event-schema.md](event-schema.md)). Pure.
+2. The provider named on the command line turns the payload into an envelope
+   ([event-schema.md](event-schema.md)). Pure. A payload from another agent that
+   runs this one's hooks is dropped here.
 3. `privacy.Apply`: redact, drop content that is not captured, scan and discard
    tool output. Nothing is written before this step, and the store rejects an
    envelope that skipped it.
@@ -45,7 +46,9 @@ nothing. That makes replaying the spool safe.
 | `internal/config` | data directory and `config.toml` |
 | `internal/event` | envelope, IDs, JSON Schema |
 | `internal/privacy` | detectors, redaction, capture policy |
-| `internal/provider/claude` | payload adapter, settings install and uninstall, fixtures |
+| `internal/provider` | what AgentPulse needs from an agent; `registry` lists them |
+| `internal/provider/claude` | Claude Code: payload adapter, hook registration, diagnostics, fixtures |
+| `internal/settings` | editing an agent's JSON settings without rewriting them |
 | `internal/store` | SQLite, migrations, queries, spool |
 | `internal/hook` | the hot path |
 | `internal/security` | rules, shell parsing and findings |
