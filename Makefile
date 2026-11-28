@@ -2,7 +2,7 @@ BIN := bin/agentpulse
 VERSION := $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 STATICCHECK := $(or $(shell command -v staticcheck),$(shell go env GOPATH)/bin/staticcheck)
 
-.PHONY: build web test lint e2e
+.PHONY: build web test lint perf e2e
 
 # The dashboard is embedded in the binary, so it is built first.
 web:
@@ -16,7 +16,12 @@ test:
 
 lint:
 	go vet ./...
+	go vet -tags perf ./...
 	$(STATICCHECK) ./...
+
+# Speed targets, apart from test: timings under the race detector mean nothing.
+perf:
+	go test -tags perf -count=1 -v -run '^(TestHookLatency|TestScanSpeed)$$' ./cmd/agentpulse ./internal/privacy
 
 e2e:
 	./scripts/e2e.sh

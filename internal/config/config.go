@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -124,6 +125,9 @@ func Load(home string) (Config, error) {
 		keys := make([]string, len(unknown))
 		for i, k := range unknown {
 			keys[i] = k.String()
+			if near := closest(k.String()); near != "" {
+				keys[i] += " (did you mean " + near + "?)"
+			}
 		}
 		return Default(), fmt.Errorf("load %s: unknown keys: %s", path, strings.Join(keys, ", "))
 	}
@@ -135,22 +139,77 @@ func Load(home string) (Config, error) {
 
 func (c Config) validate() error {
 	var errs []error
-	positive := func(key string, v int64) {
-		if v <= 0 {
-			errs = append(errs, fmt.Errorf("%s must be positive", key))
-		}
+	bad := func(format string, args ...any) { errs = append(errs, fmt.Errorf(format, args...)) }
+	if c.Hook.DeadlineMS <= 0 {
+		bad("hook.deadline_ms is %d: it must be positive, in milliseconds, such as 250", c.Hook.DeadlineMS)
 	}
-	positive("hook.deadline_ms", int64(c.Hook.DeadlineMS))
-	positive("hook.max_stdin_bytes", int64(c.Hook.MaxStdinBytes))
-	positive("sessions.idle_timeout", int64(c.Sessions.IdleTimeout))
+	if c.Hook.MaxStdinBytes <= 0 {
+		bad("hook.max_stdin_bytes is %d: it must be positive, such as %d", c.Hook.MaxStdinBytes, 4<<20)
+	}
+	if c.Sessions.IdleTimeout <= 0 {
+		bad("sessions.idle_timeout is %s: it must be positive, such as \"2h\"", time.Duration(c.Sessions.IdleTimeout))
+	}
 	if c.Retention.Days < 0 || c.Retention.Days > maxRetentionDays {
-		errs = append(errs, fmt.Errorf("retention.days must be 0 to %d", maxRetentionDays))
+		bad("retention.days is %d: it must be 0 to %d, where 0 keeps everything", c.Retention.Days, maxRetentionDays)
 	}
 	if c.Hook.ScanResponseBytes < 0 {
-		errs = append(errs, errors.New("hook.scan_response_bytes must not be negative"))
+		bad("hook.scan_response_bytes is %d: it must not be negative", c.Hook.ScanResponseBytes)
 	}
 	if !slices.Contains(logLevels, c.Log.Level) {
-		errs = append(errs, fmt.Errorf("log.level must be one of %s", strings.Join(logLevels, ", ")))
+		bad("log.level is %q: it must be one of %s", c.Log.Level, strings.Join(logLevels, ", "))
 	}
 	return errors.Join(errs...)
+}
+
+// knownKeys lists every key that config.toml can have.
+func knownKeys() []string {
+	var keys []string
+	t := reflect.TypeFor[Config]()
+	for i := range t.NumField() {
+		section := t.Field(i)
+		for j := range section.Type.NumField() {
+			keys = append(keys, section.Tag.Get("toml")+"."+section.Type.Field(j).Tag.Get("toml"))
+		}
+	}
+	return keys
+}
+
+// closest is the known key a mistyped one probably meant, or empty.
+func closest(key string) string {
+	best, distance := "", 4 // further than three edits is a different word
+	for _, k := range knownKeys() {
+		// Also compare without the section, for a key put in the wrong one.
+		_, name, _ := strings.Cut(k, ".")
+		d := edits(key, k)
+		if _, short, ok := strings.Cut(key, "."); ok {
+			d = min(d, edits(short, name)+1)
+		} else {
+			d = min(d, edits(key, name)+1)
+		}
+		if d < distance {
+			best, distance = k, d
+		}
+	}
+	return best
+}
+
+// edits is the Levenshtein distance between two strings.
+func edits(a, b string) int {
+	row := make([]int, len(b)+1)
+	for j := range row {
+		row[j] = j
+	}
+	for i := range len(a) {
+		diagonal := row[0]
+		row[0] = i + 1
+		for j := range len(b) {
+			cost := diagonal
+			if a[i] != b[j] {
+				cost++
+			}
+			diagonal = row[j+1]
+			row[j+1] = min(cost, row[j]+1, row[j+1]+1)
+		}
+	}
+	return row[len(b)]
 }

@@ -103,6 +103,7 @@ Unknown keys are an error. If the file is broken, the hook falls back to the def
 make test    # go test -race ./...
 make web     # type-check and build the dashboard (part of make build)
 make lint    # needs staticcheck: go install honnef.co/go/tools/cmd/staticcheck@latest
+make perf    # the speed targets: hook p99 < 50 ms, 256 KB scanned in < 5 ms
 make e2e     # drives the real claude CLI and uses your account
 ```
 
