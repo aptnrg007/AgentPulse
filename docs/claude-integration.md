@@ -183,3 +183,33 @@ marks the event `provider_data.truncated`.
 read-only, and they stay so after the database's permissions are restored. Every
 later write then fails. `store.Open` makes them writable again when the database
 is.
+
+## M1 end-to-end run
+
+`make e2e` (`E2E_MODEL=haiku`), Claude Code 2.1.332, headless `claude -p`,
+2026-11-28. Passed: session.started, prompt.submitted, 3 tool.started and
+tool.completed pairs including an Edit, turn.completed and session.ended were
+recorded, the hook log was empty, and uninstall restored the settings file byte
+for byte.
+
+**Wall time, same prompt, runs alternating:**
+
+| | Runs (ms) | Median |
+| --- | --- | --- |
+| With hooks | 7841, 7971, 8165, 8346, 8807 | 8165 ms |
+| Without hooks | 7629, 7931, 7784, 7582, 7573 | 7629 ms |
+
+**Median difference: 536 ms** (7%). The hook process itself takes about 10 ms
+(see above), and the recording run had 12 events, so it explains roughly 120 ms.
+The rest is **unexplained**: it may be Claude Code's own cost of running hooks,
+or noise from five runs whose time is mostly API latency. Not investigated.
+
+Also observed in headless mode:
+
+- A Bash command outside `--allowedTools` fired PreToolUse and PermissionRequest
+  and was refused. **No PostToolUse, PostToolUseFailure or PermissionDenied
+  followed.** This is the first observation of a refusal that fires nothing; it
+  is not the same as a person denying a dialog.
+- `session.ended` had `reason: other`.
+- No model was recorded for the session. Whether SessionStart omits it in headless
+  mode has not been checked.
