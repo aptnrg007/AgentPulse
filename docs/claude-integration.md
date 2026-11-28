@@ -1,0 +1,162 @@
+# Claude Code integration: observed behaviour
+
+Observed with Claude Code 2.1.332 on Linux (WSL2): five sessions, covering
+`auto` and `default` permission modes. "Observed" means seen in a recording;
+anything taken from the documentation or inferred says so.
+
+Fixtures are in `internal/provider/claude/testdata/`. They hold four of the five
+sessions. The fifth added no new payload shape and was left out:
+
+```sh
+go run ./scripts/anonymize -skip 43783f0a
+```
+
+## Hook events
+
+All 15 events were registered in user settings. Every payload had `session_id`,
+`hook_event_name`, `cwd`, `transcript_path` and `scratchpad_dir`. No payload had
+a timestamp.
+
+| Event | Fixtures | Other fields always present | Sometimes present |
+| --- | --- | --- | --- |
+| SessionStart | 3 | `source` (`startup`, `clear`) | `model` (absent after `/clear`) |
+| SessionEnd | 3 | `reason` (`prompt_input_exit`, `clear`), `prompt_id` | |
+| UserPromptSubmit | 9 | `prompt`, `prompt_id`, `permission_mode` | |
+| PreToolUse | 16 | `tool_name`, `tool_input`, `tool_use_id`, `prompt_id`, `permission_mode`, `effort` | `agent_id`, `agent_type` (in subagents) |
+| PermissionRequest | 2 | `tool_name`, `tool_input`, `permission_suggestions`, `prompt_id`, `permission_mode`, `effort`. **No `tool_use_id`** | |
+| PostToolUse | 14 | as PreToolUse, plus `tool_response`, `duration_ms` | `agent_id`, `agent_type` |
+| PostToolUseFailure | 2 | as PreToolUse, plus `error` (string), `is_interrupt`, `duration_ms` | |
+| SubagentStart | 1 | `agent_id`, `agent_type`, `prompt_id` | |
+| SubagentStop | 6 | `agent_id`, `agent_type` (may be empty), `agent_transcript_path`, `background_tasks`, `session_crons`, `stop_hook_active`, `prompt_id`, `permission_mode`, `effort` | `last_assistant_message` |
+| Stop | 8 | `last_assistant_message`, `background_tasks`, `session_crons`, `stop_hook_active`, `prompt_id`, `permission_mode`, `effort` | |
+| Notification | 2 | `message`, `notification_type` (`idle_prompt`), `prompt_id` | |
+
+**Not observed, so there are no fixtures:** PermissionDenied, StopFailure,
+PreCompact, PostCompact.
+
+The payload's `effort` is an object (`{"level": "medium"}`). The recorder found a
+Claude Code version in the hook process environment (2.1.332).
+
+## Tool shapes
+
+| Tool | `tool_input` | `tool_response` |
+| --- | --- | --- |
+| Bash | `command`, `description` | `stdout`, `stderr`, `interrupted`, `isImage`, `noOutputExpected` (no exit code) |
+| Read | `file_path` | `type`, `file{filePath, content, numLines, startLine, totalLines}` |
+| Write | `file_path`, `content` | `type`, `filePath`, `content`, `structuredPatch`, `originalFile` (null for a new file), `userModified` |
+| Edit | `file_path`, `old_string`, `new_string`, `replace_all` | `filePath`, `oldString`, `newString`, `originalFile`, `structuredPatch`, `userModified`, `replaceAll` |
+| Agent | `description`, `prompt`, `subagent_type` | `isAsync`, `status`, `agentId`, `description`, `resolvedModel`, `prompt`, `outputFile`, `canReadOutputFile`, `canContinueAgent` |
+| SubagentHandback | `message` | `success`, `message` |
+| Grep | no such tool | |
+
+No Grep tool appeared. Asked to use it, Claude replied that it had none, and
+searches ran as Bash `grep`. This rests on Claude's own report and on the tool
+list of one other 2.1.332 session.
+
+A failing Bash command fires PostToolUseFailure with no `tool_response`; `error`
+starts with `Exit code N`.
+
+## Behaviour that affects the M1 design
+
+1. **UserPromptSubmit also fires for prompts the user did not type.** When the
+   subagent handed back, it fired with a prompt starting
+   `<agent-message from="<agent_id>">` and the **same `prompt_id`** as the real
+   prompt. PLAN.md derives the `prompt.submitted` event ID from `prompt_id`, so
+   the two would collide.
+2. **Agents can run asynchronously.** The Agent tool's PostToolUse arrived after
+   9 ms with `status: async_launched`. The subagent then ran for about 5 s,
+   interleaved with main-thread tool calls under the same `prompt_id`.
+3. **SubagentStop often fires without SubagentStart.** 7 of the 8 recorded had
+   an empty `agent_type`, no start, and arrived after Stop. Each coincided with a
+   `prompt_suggestion` API request; that they belong to it is an inference.
+4. **`cwd` changes within a session.** It was the launch directory at first and a
+   subdirectory after a Bash `cd`. `transcript_path` stayed under the launch
+   directory.
+5. **SessionEnd carried a `prompt_id`** with no UserPromptSubmit hook: telemetry
+   shows it belongs to `/exit`.
+6. **A manual denial fires no hook** (documented, not observed). PreToolUse and
+   PermissionRequest run before the dialog. PermissionDenied is only for auto
+   mode denials, and PostToolUseFailure does not run for denials. A denied call
+   therefore looks like a `tool.started` that never finishes.
+7. **A session can start being recorded mid-way.** A running session picked up
+   newly added hooks, so its first event was UserPromptSubmit, with no
+   SessionStart.
+8. **SessionEnd is not guaranteed.** The session begun by `/clear` has none in
+   the recordings. The cause is unknown; the hooks may have been removed first.
+9. **`/clear`** ends the session (`reason: clear`) and starts a new
+   `session_id` with `source: clear` and no pointer to the old one.
+
+## OpenTelemetry
+
+- Events arrive as log records. The name is in the `event.name` attribute (and
+  the body as `claude_code.<name>`); the record's `event_name` field is empty.
+- Numbers are not typed consistently: `api_request` has integer `duration_ms`,
+  `tool_result` has a string.
+- Metrics use delta temporality.
+- `api_request` has `request_id`, `session.id`, `prompt.id`, `model`,
+  `input_tokens`, `output_tokens`, `cache_read_tokens`,
+  `cache_creation_tokens`, `cost_usd`, `query_source`, and `agent_id` in
+  subagents. `query_source` values seen: `repl_main_thread`,
+  `agent:builtin:Explore`, `generate_session_title`, `prompt_suggestion`.
+- `tool_decision` has `tool_use_id`, `decision`, `source`. `source` was
+  `config` for automatic accepts and `user_temporary` after a dialog was
+  approved. A `reject` decision has not been observed.
+- A session already running when the `env` block was added sent no telemetry.
+- Across 12 `api_request` events, the four token totals equalled the
+  `claude_code.token.usage` metric exactly, and cost agreed to rounding.
+- Every record carries `user.email`, `user.id`, `user.account_id`,
+  `user.account_uuid` and `organization.id`. The M2 receiver must not store them
+  by accident.
+- Prompt and response text were `<REDACTED>` with the settings used.
+
+## Questions
+
+1. **Does OTel `session.id` equal the hook `session_id`?** Yes.
+2. **Does user-scope `env` enable telemetry?** Yes, with the `env` block in
+   `~/.claude/settings.json`, for sessions started afterwards.
+3. **Does `api_request` carry `prompt.id`, `model` and all four token counts?**
+   Yes.
+4. **`tool_response` shapes?** See above. There is no Grep tool to record.
+5. **Can PermissionRequest be correlated with `tool_use_id`?** Not directly: it
+   has none. The matching PreToolUse arrived 16 to 31 ms earlier with the same
+   `prompt_id`, `tool_name` and `tool_input`. Identical parallel calls would be
+   ambiguous.
+6. **Does PreToolUse fire for a tool the user then denies?** Yes, by ordering
+   and by the documentation. It fired before PermissionRequest, so before any
+   decision. Both recorded prompts were approved, so a denial has not been
+   observed.
+7. **Do running sessions pick up hook changes without a restart?** Hooks: yes.
+   Telemetry `env`: no.
+
+## Gaps
+
+| Gap | Affects |
+| --- | --- |
+| PreCompact and PostCompact payloads | M1.3 has no fixture for `context.compacted` |
+| A manual denial | Behaviour 6 and question 6 rest on documentation |
+| PermissionDenied | No fixture for `permission.denied` |
+| StopFailure | No fixture for `turn.failed`; needs an API error |
+
+## M0 exception to "no raw secrets on disk"
+
+`agentpulse hook record` and `scripts/otlp-dump` write unredacted data to
+`$AGENTPULSE_HOME/raw/` (mode 0600), because redaction arrives in M1.4.
+
+## Proposed PLAN.md edits (not applied)
+
+1. Treat a UserPromptSubmit whose prompt starts with `<agent-message ` as
+   injected: do not count it as a prompt, and give it a ULID. Check other
+   injected wrappers when observed.
+2. Time subagents from SubagentStart to SubagentStop, never from the Agent
+   tool's `duration_ms`. The timeline indents by `agent_id`, not by order.
+3. Ignore a SubagentStop with an empty `agent_type` in agent counts and in the
+   timeline.
+4. M2: read the event name from `event.name` and accept numbers as strings.
+5. Delete `hook record` once M1.6 replaces it.
+6. `permission.denied` covers auto mode denials only. Show a `tool.started` with
+   no completion as "no result", not as an error. Manual denials come from
+   `tool_decision` in M2, once a `reject` has been observed.
+7. Link `permission.requested` to a tool call by `prompt_id`, `tool_name` and
+   `target`.
+8. M1.5 and M1.8: handle sessions with no start, no end or no model.
+9. M2.3: say that running sessions need a restart before usage is collected.

@@ -5,7 +5,7 @@
 // Home directory, username and hostname are replaced everywhere. Kept commands
 // and paths can still say things about you, so review the output.
 //
-// Usage: go run ./scripts/anonymize [-otel sample.json,sample.json]
+// Usage: go run ./scripts/anonymize [-skip session,session] [-otel sample.json,sample.json]
 package main
 
 import (
@@ -26,11 +26,12 @@ import (
 
 // keptHookKeys are payload keys whose string values survive anonymization.
 var keptHookKeys = set(
-	"agentId", "agent_id", "agent_transcript_path", "agent_type", "command", "cwd",
-	"filePath", "file_path", "hook_event_name", "level", "model", "notification_type",
+	"agentId", "agent_id", "agent_transcript_path", "agent_type", "behavior", "command",
+	"cwd", "destination", "filePath", "file_path", "hook_event_name", "level", "mode",
+	"model", "notification_type",
 	"outputFile", "permission_mode", "prompt_id", "reason", "resolvedModel",
 	"scratchpad_dir", "session_id", "source", "status", "subagent_type", "tool_name",
-	"tool_use_id", "transcript_path", "trigger", "type",
+	"tool_use_id", "toolName", "transcript_path", "trigger", "type",
 )
 
 // keptOTelKeys are the OTLP attribute keys whose string values survive.
@@ -80,6 +81,7 @@ func main() {
 	raw := flag.String("raw", filepath.Join(dataDir, "raw"), "recordings directory")
 	out := flag.String("out", "internal/provider/claude/testdata", "fixture directory")
 	otel := flag.String("otel", "", "comma-separated files in <raw>/otel to save as samples")
+	skip := flag.String("skip", "", "comma-separated session ID prefixes to leave out")
 	flag.Parse()
 
 	u, err := user.Current()
@@ -91,6 +93,9 @@ func main() {
 		fail(err)
 	}
 	a := newAnonymizer(home, u.Username, host)
+	if *skip != "" {
+		a.skip = strings.Split(*skip, ",")
+	}
 	if err := a.hooks(*raw, *out); err != nil {
 		fail(err)
 	}
@@ -111,7 +116,16 @@ type replacement struct {
 	with    string
 }
 
-type anonymizer struct{ replacements []replacement }
+type anonymizer struct {
+	replacements []replacement
+	skip         []string // session ID prefixes
+}
+
+func (a *anonymizer) skipped(payload any) bool {
+	p, _ := payload.(map[string]any)
+	id, _ := p["session_id"].(string)
+	return slices.ContainsFunc(a.skip, func(prefix string) bool { return strings.HasPrefix(id, prefix) })
+}
 
 func newAnonymizer(home, username, host string) *anonymizer {
 	a := &anonymizer{}
@@ -206,6 +220,9 @@ func (a *anonymizer) hooks(raw, out string) error {
 		var r recording
 		if err := readJSON(f, &r); err != nil {
 			return err
+		}
+		if a.skipped(r.Payload) {
+			continue
 		}
 		r.event = event
 		recs = append(recs, r)

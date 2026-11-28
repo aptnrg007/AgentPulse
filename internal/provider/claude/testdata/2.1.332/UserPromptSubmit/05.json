@@ -1,0 +1,14 @@
+{
+  "received_at": "2026-11-28T07:57:15.689724461Z",
+  "claude_version": "2.1.332",
+  "payload": {
+    "cwd": "/home/user/projects/session-test",
+    "hook_event_name": "UserPromptSubmit",
+    "permission_mode": "default",
+    "prompt": "lorem ipsum dolor sit amet consectetur adipiscing el",
+    "prompt_id": "8808cde8-4b49-4fca-b368-f34743cc689d",
+    "scratchpad_dir": "/tmp/claude-1000/-home-user-projects-session-test/63b2f316-1c86-40cc-88ce-add3f4539138/scratchpad",
+    "session_id": "63b2f316-1c86-40cc-88ce-add3f4539138",
+    "transcript_path": "/home/user/.claude/projects/-home-user-projects-session-test/63b2f316-1c86-40cc-88ce-add3f4539138.jsonl"
+  }
+}

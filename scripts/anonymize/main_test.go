@@ -56,8 +56,12 @@ func TestHooks(t *testing.T) {
 	write(t, filepath.Join(raw, "unknown", "4.json"), `{"received_at":"2026-01-01T00:00:04Z",
 		"claude_version":null,"payload":"jdoe garbage"}`)
 	write(t, filepath.Join(raw, "otel", "5.json"), `{}`)
+	write(t, filepath.Join(raw, "Stop", "6.json"), `{"received_at":"2026-01-01T00:00:05Z",
+		"claude_version":"2.1.332","payload":{"hook_event_name":"Stop","session_id":"off-script-1"}}`)
 
-	if err := newAnonymizer("/home/jdoe", "jdoe", "jdoe-laptop").hooks(raw, out); err != nil {
+	a := newAnonymizer("/home/jdoe", "jdoe", "jdoe-laptop")
+	a.skip = []string{"off-script"}
+	if err := a.hooks(raw, out); err != nil {
 		t.Fatal(err)
 	}
 
@@ -76,6 +80,10 @@ func TestHooks(t *testing.T) {
 
 	injected := read(t, filepath.Join(out, "2.1.332", "UserPromptSubmit", "02.json"))
 	assertContains(t, injected, []string{`<agent-message from=\"a1\">lorem`}, append(leaks, "AKIA"))
+
+	if _, err := os.Stat(filepath.Join(out, "2.1.332", "Stop")); !os.IsNotExist(err) {
+		t.Errorf("skipped session was written: %v", err)
+	}
 
 	assertContains(t, read(t, filepath.Join(out, "unknown", "unknown", "01.json")), []string{"lorem"}, leaks)
 	if _, err := os.Stat(filepath.Join(out, "unknown", "otel")); !os.IsNotExist(err) {

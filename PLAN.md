@@ -6,7 +6,7 @@ The first target is narrower: **M1 is done when `agentpulse install claude` foll
 
 Rules: one task at a time, tick it when its acceptance criteria pass, and **stop for review at the end of each milestone** (see CLAUDE.md).
 
-Status: M0 in progress; 0.5 waits for a second recording round (permission prompts, /clear, /compact, Grep). The 0.4 probe was written ahead of 0.3.
+Status: M0 tasks done, awaiting review. Gaps and proposed edits are in docs/claude-integration.md.
 
 ---
 
@@ -59,7 +59,7 @@ Purpose: replace assumptions with real payloads before any schema is final. Code
   - AC: `grep -r "<my username>"` over testdata finds nothing. At least one fixture exists per event type observed.
 - [x] **0.4 OTel probe.** Write a throwaway `scripts/otlp-dump/`, an HTTP server on 127.0.0.1:4318 that accepts `/v1/logs` and `/v1/metrics` (protobuf, decoded with `go.opentelemetry.io/proto/otlp`) and prints attributes as JSON. Run Claude Code with these in user-scope settings `env`: `CLAUDE_CODE_ENABLE_TELEMETRY=1`, `OTEL_LOGS_EXPORTER=otlp`, `OTEL_METRICS_EXPORTER=otlp`, `OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf`, `OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318`, `OTEL_LOGS_EXPORT_INTERVAL=2000`.
   - AC: save 2–3 anonymized OTLP samples to `internal/provider/claude/testdata/otel/`.
-- [ ] **0.5 Findings write-up.** Create `docs/claude-integration.md` with a table per event (fields actually seen, optional vs always present), plus answers to these questions:
+- [x] **0.5 Findings write-up.** Create `docs/claude-integration.md` with a table per event (fields actually seen, optional vs always present), plus answers to these questions:
   1. Does `session.id` in OTel equal the hook `session_id`?
   2. Does user-scope `env` enable telemetry?
   3. Does `api_request` carry `prompt.id`, `model` and all four token counts?
