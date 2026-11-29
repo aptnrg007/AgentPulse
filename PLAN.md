@@ -256,7 +256,13 @@ counts; documentation is a lead.
 
 ## P2 — Schema v1, database, capabilities
 
-- [ ] **P2.1** `agentpulse.event/v1`, additive: `event_name`, `model`, `usage`, kinds `model.requested` and `model.completed`; readers accept v0 and v1. `input` means uncached input. `outcome` is omitted when unknown.
+**One schema and one set of tables for every agent, never one per agent.** Each
+record says which agent (`provider.name`, such as `claude_code`), which model
+vendor and model (`anthropic`, `claude-opus-5-5`) and which tool. The vendor is
+the model's maker, which need not be the agent's. It is absent when the model is
+unknown or not recognised.
+
+- [ ] **P2.1** `agentpulse.event/v1`, additive: `event_name`, `model {vendor, name}`, `usage`, kinds `model.requested` and `model.completed`; readers accept v0 and v1. `input` means uncached input. `outcome` is omitted when unknown.
 - [ ] **P2.2** Migration 0007: `api_requests` gains `provider`, `reasoning_tokens`, `source`, nullable token columns, key (provider, request_id); index sessions by provider. Upgrade test from a v0.1.0 database and spool.
 - [ ] **P2.3** Capabilities (yes, partial or no, per provider and version): `agentpulse providers`, `GET /api/providers`, `doctor`.
 
