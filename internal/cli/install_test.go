@@ -31,6 +31,8 @@ func sandbox(t *testing.T) (userFile, projectFile string) {
 	t.Setenv("HOME", filepath.Join(dir, "home"))
 	t.Setenv("CLAUDE_CONFIG_DIR", "")
 	t.Setenv("CODEX_HOME", "")
+	// No agent is found on this machine: a test makes the ones it wants.
+	t.Setenv("PATH", "")
 	t.Setenv("AGENTPULSE_HOME", filepath.Join(dir, "agentpulse"))
 	project := filepath.Join(dir, "project")
 	if err := os.Mkdir(project, 0o700); err != nil {
@@ -128,7 +130,6 @@ func TestInstallUsage(t *testing.T) {
 // One command registers every agent that is there, and sets up its usage.
 func TestInstallAll(t *testing.T) {
 	userFile, _ := sandbox(t)
-	t.Setenv("PATH", "")
 
 	cmd := New()
 	out := &strings.Builder{}
@@ -192,6 +193,9 @@ func TestInstallAllKeepsExistingTelemetry(t *testing.T) {
 // install and uninstall keep the record of this machine and its hooks.
 func TestInstallRecordsTheInventory(t *testing.T) {
 	userFile, projectFile := sandbox(t)
+	if err := os.MkdirAll(filepath.Dir(userFile), 0o700); err != nil { // Claude Code is here
+		t.Fatal(err)
+	}
 	if out := execute(t, "uninstall"); exists(filepath.Join(os.Getenv("AGENTPULSE_HOME"), "agentpulse.db")) {
 		t.Fatalf("uninstall created a database: %s", out)
 	}
@@ -213,7 +217,6 @@ func TestInstallRecordsTheInventory(t *testing.T) {
 // The one command covers Codex too, and says what only the user can do.
 func TestInstallAllWithCodex(t *testing.T) {
 	userFile, _ := sandbox(t)
-	t.Setenv("PATH", "")
 	codexDir := filepath.Join(os.Getenv("HOME"), ".codex")
 	if err := os.MkdirAll(codexDir, 0o700); err != nil {
 		t.Fatal(err)
