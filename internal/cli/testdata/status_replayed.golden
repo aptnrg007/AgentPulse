@@ -3,7 +3,7 @@ Size         N KB
 Sessions     3
 Events       21
 Last event   2026-11-28 10:00:00
-Prompts      stored, with secrets redacted (config.toml: capture.prompts = false to stop)
+Prompts      stored, with secrets redacted (agentpulse config set capture.prompts false to stop)
 Spool        0 files waiting, 1 events replayed
 Hooks        15 of 15 events in $DIR/home/.claude/settings.json
 Workstation  testhost ($OS/$ARCH)

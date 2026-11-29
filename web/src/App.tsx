@@ -5,6 +5,7 @@ import { Search } from "./pages/Search";
 import { Security } from "./pages/Security";
 import { Session } from "./pages/Session";
 import { Sessions } from "./pages/Sessions";
+import { Settings } from "./pages/Settings";
 import { Usage } from "./pages/Usage";
 
 function useHash(): string {
@@ -39,6 +40,7 @@ export function App() {
           {link("search", "Search")}
           {link("usage", "Usage")}
           {link("security", "Security")}
+          {link("settings", "Settings")}
         </nav>
         <span className="spacer" />
         {(page === "" || page === "usage") && (
@@ -58,6 +60,7 @@ export function App() {
           : page === "usage" ? <Usage days={days} />
           : page === "security" ? <Security />
           : page === "search" ? <Search />
+          : page === "settings" ? <Settings />
           : <Overview days={days} />}
       </main>
     </Revision.Provider>

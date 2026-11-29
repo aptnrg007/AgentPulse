@@ -3,6 +3,6 @@ Size        N KB
 Sessions    2
 Events      20
 Last event  2026-11-28 09:02:00
-Prompts     stored, with secrets redacted (config.toml: capture.prompts = false to stop)
+Prompts     stored, with secrets redacted (agentpulse config set capture.prompts false to stop)
 Spool       0 files waiting
 Hooks       not installed (run: agentpulse install claude)

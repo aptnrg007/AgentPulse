@@ -283,7 +283,7 @@ Order from here: A1, A2, P3, A3, A4, then P4, P5, P6, P7.
 
 - [x] **A2.1** Detect piped and word-only passwords, before prompts are stored.
 - [x] **A2.2** `capture.prompts` defaults to **true**: text is redacted before any write. `capture.prompts = false` stops it. Tool inputs and outputs stay off by default. `install` and `status` say whether prompts are being stored, so an upgrade does not start silently. A broken `config.toml` stores nothing.
-- [ ] **A2.3** The setting can be changed from the CLI (`config set capture.prompts`) and the dashboard. Both edit that line of `config.toml`, keeping the rest.
+- [x] **A2.3** The setting can be changed from the CLI (`config set capture.prompts`) and the dashboard. Both edit that line of `config.toml`, keeping the rest.
 - Limit to tell the user: redaction is by pattern and misses some forms, such as a password mentioned in words, so a stored prompt can contain a secret.
 
 ## A3 — Prompt policy

@@ -366,7 +366,7 @@ func TestTypeScriptNamesEveryKey(t *testing.T) {
 		}
 	}
 	for _, v := range []any{overviewResponse{}, sessionsResponse{}, sessionResponse{}, eventsResponse{},
-		usageResponse{}, findingsResponse{}, diffResponse{}, searchResponse{}, errorResponse{}, providersResponse{}, workstationResponse{}} {
+		usageResponse{}, findingsResponse{}, diffResponse{}, searchResponse{}, errorResponse{}, providersResponse{}, workstationResponse{}, settingsResponse{}} {
 		walk(reflect.TypeOf(v))
 	}
 	// store.Session writes itself, so its keys are checked from its output.

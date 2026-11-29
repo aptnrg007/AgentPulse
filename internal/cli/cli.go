@@ -42,11 +42,12 @@ func versionCmd() *cobra.Command {
 func configCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "config",
-		Short: "Inspect the configuration",
+		Short: "Inspect and change the configuration",
 		Args:  cobra.NoArgs, // makes an unknown subcommand an error
 		RunE:  func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 	}
 	cmd.AddCommand(
+		configSetCmd(),
 		&cobra.Command{
 			Use:   "path",
 			Short: "Print the path of config.toml",

@@ -234,3 +234,8 @@ export interface WorkstationResponse {
     updated_at: string;
   }[];
 }
+
+export interface SettingsResponse {
+  capture_prompts: boolean;
+  warning?: string;
+}

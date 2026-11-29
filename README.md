@@ -63,6 +63,7 @@ Usage arrives only while `serve` is running, from sessions started after the ins
 | `security findings ack\|dismiss\|reopen <id>` | Triage a finding |
 | `providers [--json]` | The supported agents and what each one reports |
 | `config show`, `config path` | The effective configuration and its file |
+| `config set capture.prompts true\|false` | Store prompt text or not; also on the dashboard's Settings page |
 
 `install` backs the settings file up (`<file>.agentpulse-bak.<time>`, last five kept) before changing it. `--dry-run` shows the change as a diff.
 

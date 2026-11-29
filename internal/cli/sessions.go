@@ -190,8 +190,6 @@ func timeline(events []event.Envelope) [][]string {
 			tool = e.Tool.Name
 		case e.Kind == event.AgentStarted || e.Kind == event.AgentStopped:
 			tool, detail = r.Detail, ""
-		case e.Kind == event.PromptSubmitted:
-			detail = "" // too long for a column, and rarely captured
 		}
 		if r.DurationMS != nil {
 			took = duration(time.Duration(*r.DurationMS) * time.Millisecond)

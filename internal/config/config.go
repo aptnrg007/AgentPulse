@@ -123,13 +123,26 @@ func fallback() Config {
 // must not fail, such as the hook, can carry on.
 func Load(home string) (Config, error) {
 	path := Path(home)
-	cfg := Default()
-	meta, err := toml.DecodeFile(path, &cfg)
+	data, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return Default(), nil
 	}
 	if err != nil {
 		return fallback(), fmt.Errorf("load %s: %w", path, err)
+	}
+	cfg, err := parse(string(data))
+	if err != nil {
+		return fallback(), fmt.Errorf("load %s: %w", path, err)
+	}
+	return cfg, nil
+}
+
+// parse overlays a config file on the defaults and checks it.
+func parse(data string) (Config, error) {
+	cfg := Default()
+	meta, err := toml.Decode(data, &cfg)
+	if err != nil {
+		return cfg, err
 	}
 	if unknown := meta.Undecoded(); len(unknown) > 0 {
 		keys := make([]string, len(unknown))
@@ -139,12 +152,9 @@ func Load(home string) (Config, error) {
 				keys[i] += " (did you mean " + near + "?)"
 			}
 		}
-		return fallback(), fmt.Errorf("load %s: unknown keys: %s", path, strings.Join(keys, ", "))
+		return cfg, fmt.Errorf("unknown keys: %s", strings.Join(keys, ", "))
 	}
-	if err := cfg.validate(); err != nil {
-		return fallback(), fmt.Errorf("load %s: %w", path, err)
-	}
-	return cfg, nil
+	return cfg, cfg.validate()
 }
 
 func (c Config) validate() error {

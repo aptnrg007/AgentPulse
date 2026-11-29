@@ -175,6 +175,8 @@ func (a *API) register(mux *http.ServeMux) {
 	handle("/api/findings", a.findings)
 	handle("/api/search", a.search)
 	handle("/api/workstation", a.workstation)
+	handle("/api/settings", a.settings)
+	mux.HandleFunc("POST /api/settings", a.saveSettings)
 	handle("/api/providers", func(*http.Request) (any, error) { return providers(), nil })
 	mux.HandleFunc("GET /api/events/stream", a.stream)
 	handle("/api/", func(*http.Request) (any, error) { return nil, store.ErrNotFound })

@@ -24,7 +24,10 @@ For each hook event:
   and notification type
 - how many times each secret detector matched
 - **the text of your prompts**, redacted and cut to 32 KB. To store none of it,
-  set `capture.prompts = false`. AgentPulse 0.1 did not store prompts by default.
+  run `agentpulse config set capture.prompts false` or use the dashboard's
+  Settings page: either changes only that line of `config.toml`, backing the file
+  up first. It applies from the next prompt; prompts already stored are kept.
+  AgentPulse 0.1 did not store prompts by default.
 
 The target is part of a tool's input. If your commands, paths or search patterns
 are sensitive, treat the database as sensitive.
