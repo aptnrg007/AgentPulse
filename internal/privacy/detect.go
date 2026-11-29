@@ -113,6 +113,47 @@ var rules = []rule{
 		// Upper case only: these are environment variables, not code.
 		pattern: re(`(?:_PASS|_PWD|PASSWORD)=["']?([^\s"'\\;&|<>]{3,})`),
 		accept:  isEnvValue},
+	// What is called a password need not look random: written as name=value, or
+	// quoted, it is taken as one.
+	{id: "secret.assignment", anchors: []string{"password", "passwd", "pwd="},
+		needs: "=", reach: 16,
+		pattern: re(`(?i:password|passwd|pwd)=([^\s"'\\,;&<>()\[\]{}|]{3,64})`),
+		accept:  isPasswordWord},
+	{id: "secret.assignment", anchors: []string{"password", "passwd"}, needs: `"'`, reach: 24,
+		pattern: re(`(?i:password|passwd)(?:\\?["'])?[ \t]{0,4}[:=][ \t]{0,4}\\?["']([^"'\\\s]{3,64})\\?["']`),
+		accept:  isPasswordWord},
+	// A password piped to a command that reads one.
+	{id: "secret.piped_password", anchors: []string{"echo", "printf"}, word: true, needs: "|", reach: 256, window: 512,
+		pattern: re(`(?:echo|printf)[ \t]+(?:-[neE]+[ \t]+|["']%s(?:\\n)?["'][ \t]+)?["']?([^"'|\n]*[^"'|\n \t])["']?[ \t]*` +
+			`\|[ \t]*(?:sudo[ \t]+(?:-[A-Za-z]+[ \t]+)*-[A-Za-z]*S\b|(?:sudo[ \t]+)?(?:chpasswd\b|passwd[ \t]+--stdin)|[^|\n;&]*--pass(?:word|wd)-stdin)`),
+		accept: func(secret string) bool { return !isPlaceholder(secret) }},
+}
+
+// notPasswords are words that follow "password" in code and forms.
+var notPasswords = map[string]bool{
+	"password": true, "passwd": true, "pwd": true, "pass": true, "string": true, "str": true, "text": true,
+	"none": true, "null": true, "nil": true, "undefined": true, "true": true, "false": true,
+	"required": true, "optional": true, "hidden": true, "input": true, "value": true, "empty": true,
+}
+
+var (
+	snakeCase = regexp.MustCompile(`^[a-z]+(?:_[a-z]+)+$`)
+	camelCase = regexp.MustCompile(`^[a-z]+(?:[A-Z][a-z]+)+$`)
+)
+
+// isPasswordWord tells a password from a placeholder, a variable, a path or the
+// words that code puts after the name.
+func isPasswordWord(v string) bool {
+	if isPlaceholder(v) || notPasswords[strings.ToLower(v)] || strings.ContainsAny(v, "()") ||
+		attributeAccess.MatchString(v) || snakeCase.MatchString(v) || camelCase.MatchString(v) {
+		return false
+	}
+	for _, prefix := range []string{"/", "./", "../", "~/"} {
+		if strings.HasPrefix(v, prefix) {
+			return false
+		}
+	}
+	return strings.ContainsFunc(v, unicode.IsLetter)
 }
 
 // isUserPassword reports base64 that decodes to "user:password".

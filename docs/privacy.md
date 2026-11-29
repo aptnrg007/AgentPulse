@@ -88,6 +88,9 @@ spool or the logs. It recognizes:
 - passwords in URLs, bearer tokens and Basic authentication headers
 - passwords given to `curl -u`, `mysql -p`, `mariadb -p` and `sshpass -p`
 - environment variables ending `_PASS`, `_PWD` or `PASSWORD`
+- anything written as `password=…` or quoted after `password`, even a plain word
+- a password `echo`ed or `printf`ed into `sudo -S`, `--password-stdin`,
+  `passwd --stdin` or `chpasswd`
 - `password`, `secret`, `token` or `api_key` assignments and flags with a
   random-looking value
 
@@ -99,8 +102,10 @@ stored **as written**:
 
 | Form | Example |
 | --- | --- |
-| A password piped in | `echo "S3cretPass9" \| docker login --password-stdin` |
-| A lower-case assignment of words, or under 8 characters | `password=correcthorsebattery` |
+| A password mentioned in words | `my password is S3cretPass9` |
+| A password piped another way | `cat pw.txt \| sudo -S ls`, `sudo -S ls <<< S3cretPass9` |
+| A word after another name | `secret=correcthorsebattery` |
+| A password that looks like a variable name | `password=correct_horse` |
 | A password flag of another program | `7z a -pS3cretPass9 x.7z` |
 | A secret with nothing to identify it | `git commit -m 'the code is S3cretPass9'` |
 
