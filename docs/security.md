@@ -27,8 +27,8 @@ accidents, **not a security control**:
 - only Claude Code can be blocked so far. Grok Build running Claude's hooks is
   ignored, so nothing of it is blocked either
 
-Blocking has been seen to work once, with Claude Code 2.1.332 on Linux. The
-warning has **not yet been seen** on a real install.
+Blocking and warning have each been seen to work once, with Claude Code 2.1.332
+on Linux.
 
 ## Redaction
 

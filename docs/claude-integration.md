@@ -340,4 +340,10 @@ or `{"systemMessage":…}`.
   says they can contain it, so do not rely on this.
 - The next prompt was answered normally and had a new `prompt_id`.
 
-**Warn is documented, not yet observed:** whether the message is shown.
+**Warn, observed** in a second session the same day: the prompt was sent and
+answered; the user confirmed the warning; the transcript holds it as a
+`hook_system_message` attachment, and it appeared in none of the transcript's
+`api-request` entries, so the model was not given it.
+
+Not tested: other Claude Code versions, macOS, headless mode, and whether other
+events show a `systemMessage`.

@@ -22,7 +22,6 @@ func (Adapter) Capabilities(string) []provider.Capability {
 		yes(provider.Subagents, ""),
 		yes(provider.SessionEnd, ""),
 		{Name: provider.Compaction, Support: provider.Partial, Note: "documented, not yet observed"},
-		{Name: provider.PromptBlocking, Support: provider.Partial,
-			Note: "blocking seen to work; the warning not yet seen"},
+		yes(provider.PromptBlocking, "only under `policy set prompts`; a safety net, not a security control"),
 	}
 }
