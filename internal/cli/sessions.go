@@ -150,7 +150,7 @@ func header(w io.Writer, s store.Session) error {
 		{"Session", printable(s.ID, 0)},
 		{"Project", project},
 		{"Status", s.Status},
-		{"Model", orDash(printable(s.Model, 0))},
+		{"Model", orDash(modelLabel(s.Model))},
 		{"Started", timestamp(s.StartedAt)},
 		{"Ended", ended},
 		{"Duration", sessionLength(s)},
@@ -161,6 +161,15 @@ func header(w io.Writer, s store.Session) error {
 	}
 	_, err = fmt.Fprintln(w)
 	return err
+}
+
+// modelLabel names a model and, if it is recognised, its maker.
+func modelLabel(name string) string {
+	label := printable(name, 0)
+	if vendor := event.Vendor(name); vendor != "" {
+		label += " (" + vendor + ")"
+	}
+	return label
 }
 
 // timeline renders a session's timeline as table rows.

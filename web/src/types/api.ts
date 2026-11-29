@@ -12,6 +12,7 @@ export interface Session {
   end_reason?: string;
   status: "active" | "ended" | "abandoned";
   model?: string;
+  model_vendor?: string;
   cwd?: string;
   transcript_path?: string;
   git_root?: string;

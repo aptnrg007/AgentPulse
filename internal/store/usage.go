@@ -1,6 +1,7 @@
 package store
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"fmt"
@@ -26,13 +27,15 @@ func (s *Store) IngestAPIRequests(ctx context.Context, requests []usage.APIReque
 				cost = *r.ReportedCostUSD
 			}
 			if _, err := tx.ExecContext(ctx, `
-				INSERT OR IGNORE INTO api_requests (request_id, session_id, ts, prompt_id, agent_id, model,
+				INSERT OR IGNORE INTO api_requests (provider, request_id, session_id, ts, prompt_id, agent_id, model,
 					query_source, speed, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens,
-					cache_write_5m_tokens, cache_write_1h_tokens, reported_cost_usd, duration_ms, ingested_at)
-				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-				r.RequestID, r.SessionID, r.Time.UnixMilli(), null(r.PromptID), null(r.AgentID), r.Model,
+					cache_write_5m_tokens, cache_write_1h_tokens, reported_cost_usd, duration_ms, ingested_at,
+					reasoning_tokens, source)
+				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+				r.Provider(), r.RequestID, r.SessionID, r.Time.UnixMilli(), null(r.PromptID), null(r.AgentID), r.Model,
 				null(r.QuerySource), null(r.Speed), r.InputTokens, r.OutputTokens, r.CacheReadTokens, r.CacheWriteTokens,
-				r.CacheWrite5mTokens, r.CacheWrite1hTokens, cost, r.DurationMS, time.Now().UnixMilli()); err != nil {
+				r.CacheWrite5mTokens, r.CacheWrite1hTokens, cost, r.DurationMS, time.Now().UnixMilli(),
+				r.ReasoningTokens, cmp.Or(r.Source, "otel")); err != nil {
 				return fmt.Errorf("insert api request: %w", err)
 			}
 		}
@@ -48,9 +51,11 @@ func (s *Store) IngestAPIRequests(ctx context.Context, requests []usage.APIReque
 func (s *Store) ListAPIRequests(ctx context.Context, since time.Time, sessionID string) ([]usage.Row, error) {
 	query := `
 		SELECT a.request_id, a.session_id, a.ts, a.prompt_id, a.agent_id, a.model, a.query_source, a.speed,
-			a.input_tokens, a.output_tokens, a.cache_read_tokens, a.cache_write_tokens,
-			a.cache_write_5m_tokens, a.cache_write_1h_tokens, a.reported_cost_usd, a.duration_ms,
-			p.id, p.name
+			-- Sums treat a count that was not reported as nothing.
+			coalesce(a.input_tokens, 0), coalesce(a.output_tokens, 0), coalesce(a.cache_read_tokens, 0),
+			coalesce(a.cache_write_tokens, 0), coalesce(a.cache_write_5m_tokens, 0),
+			coalesce(a.cache_write_1h_tokens, 0), a.reported_cost_usd, a.duration_ms,
+			p.id, p.name, a.reasoning_tokens, a.source
 		FROM api_requests a
 		LEFT JOIN sessions s ON s.id = a.session_id
 		LEFT JOIN projects p ON p.id = s.project_id
@@ -78,7 +83,8 @@ func (s *Store) ListAPIRequests(ctx context.Context, since time.Time, sessionID 
 		var ts int64
 		if err := rows.Scan(&r.RequestID, &r.SessionID, &ts, &prompt, &agent, &r.Model, &source, &speed,
 			&r.InputTokens, &r.OutputTokens, &r.CacheReadTokens, &r.CacheWriteTokens,
-			&r.CacheWrite5mTokens, &r.CacheWrite1hTokens, &cost, &duration, &projectID, &project); err != nil {
+			&r.CacheWrite5mTokens, &r.CacheWrite1hTokens, &cost, &duration, &projectID, &project,
+			&r.ReasoningTokens, &r.Source); err != nil {
 			return nil, fmt.Errorf("scan api request: %w", err)
 		}
 		r.Time = time.UnixMilli(ts).UTC()

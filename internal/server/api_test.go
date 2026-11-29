@@ -371,7 +371,7 @@ func TestTypeScriptNamesEveryKey(t *testing.T) {
 	// store.Session writes itself, so its keys are checked from its output.
 	data, err := json.Marshal(store.Session{StartedAt: seedTime, EndedAt: seedTime, ProjectName: "p", ProjectRoot: "/p",
 		GitRoot: "/p", GitHeadStart: "a", GitHeadEnd: "b",
-		EndReason: "r", Model: "m", Cwd: "/", TranscriptPath: "/t"})
+		EndReason: "r", Model: "claude-m", Cwd: "/", TranscriptPath: "/t"})
 	if err != nil {
 		t.Fatal(err)
 	}

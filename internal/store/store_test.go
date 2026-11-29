@@ -97,7 +97,7 @@ func TestOpenAndMigrations(t *testing.T) {
 	ingest(t, s, ev("a", event.SessionStarted, 0))
 
 	for pragma, want := range map[string]string{
-		"journal_mode": "wal", "busy_timeout": "2000", "foreign_keys": "1", "user_version": "6",
+		"journal_mode": "wal", "busy_timeout": "2000", "foreign_keys": "1", "user_version": "7",
 	} {
 		var got string
 		if err := s.db.QueryRow("PRAGMA " + pragma).Scan(&got); err != nil || got != want {
