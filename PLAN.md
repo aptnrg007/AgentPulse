@@ -266,6 +266,46 @@ unknown or not recognised.
 - [x] **P2.2** Migration 0007: `api_requests` gains `provider`, `reasoning_tokens`, `source`, nullable token columns, key (provider, request_id); index sessions by provider. Upgrade test from a v0.1.0 database and spool.
 - [x] **P2.3** Capabilities (yes, partial or no, per provider and version): `agentpulse providers`, `GET /api/providers`, `doctor`.
 
+## Added scope: install once, store prompts, enforce, notify
+
+Decided with the user (2026-11-29): one machine, the user's own; nothing is sent
+off it. Prompt text is stored, redacted, with a setting to turn that off.
+**Awaiting review; no code yet.**
+
+Order from here: A1, A2, P3, A3, A4, then P4, P5, P6, P7.
+
+## A1 — One-command install and inventory
+
+- [ ] **A1.1** `agentpulse install` with no agent: find the supported agents on this machine, show the changes, add hooks to each, and say what is left to do (Codex needs approval in `/hooks`; Claude usage needs `serve`). `--dry-run`; `uninstall` likewise. `install <agent>` stays.
+- [ ] **A1.2** Record the workstation (host name, OS, architecture), agent versions, and which hooks were added, where and when. Shown by `status` and the API.
+
+## A2 — Store prompt text
+
+- [ ] **A2.1** `capture.prompts` defaults to **true**: text is redacted before any write. `capture.prompts = false` stops it. Tool inputs and outputs stay off by default. `install` and `status` say whether prompts are being stored, so an upgrade does not start silently.
+- Limit to tell the user: redaction is by pattern and misses some forms (piped and word-only passwords), so a stored prompt can contain a secret. Improve those detectors in this task.
+
+## A3 — Prompt policy
+
+- [ ] **A3.1** Mode `skip` (default), `warn` or `block`, applied when a secret is detected in a submitted prompt. `agentpulse policy show` and `policy set prompts <mode>`, kept in AgentPulse's own `policy.toml`.
+- [ ] **A3.2** The hook replies per agent: Claude Code and Codex. The reply never quotes the secret. The finding records what was done. Decided in the hook, without the database.
+- [ ] **A3.3** Prove each on a real install before offering it: what a blocked prompt leaves in the transcript, history and context, and where a warning appears. A capability says which agents can block; others stay observe-only.
+- Fails open: if AgentPulse errs or runs out of time, the prompt goes through. The whole prompt must be scanned in `block` mode, not only the first bytes.
+- Not a guarantee: patterns miss things, and the user can remove the hooks. Blocking happens after Enter, before the model processes the prompt.
+- Later, not in v0.2: blocking tool calls.
+
+## A4 — Notifications
+
+- [ ] **A4.1** First version: a message inside the agent for new high and critical findings, where the event is shown to honour one, plus the existing findings list. A setting turns it off. Desktop notifications, Slack, email and webhooks are not in v0.2.
+
+## CLAUDE.md changes to apply with approval
+
+- Rule 1: the hook may reply to **block or warn on a prompt, only under a policy the user turned on**. It still always exits 0, and never approves anything or decides about a tool call.
+- Rule 5: prompt text is stored, redacted, unless turned off. Tool inputs and outputs are as before.
+- `docs/security.md` and `docs/privacy.md` change to match.
+
+P6 also gains setting the policy from the dashboard, which needs an
+authenticated write endpoint that a web page cannot call.
+
 ## P3 — Codex
 
 `$CODEX_HOME/hooks.json`, command as one quoted string, trust through `/hooks`
