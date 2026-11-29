@@ -91,6 +91,11 @@ type Notifier interface {
 	Notice(eventName, message string) []byte
 }
 
+// PostInstall is a Provider whose hooks need something more from the user.
+type PostInstall interface {
+	AfterInstall() string
+}
+
 // Level is how a check turned out.
 type Level int
 

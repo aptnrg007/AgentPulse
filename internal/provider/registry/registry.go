@@ -6,12 +6,13 @@ import (
 
 	"github.com/aptnrg007/AgentPulse/internal/provider"
 	"github.com/aptnrg007/AgentPulse/internal/provider/claude"
+	"github.com/aptnrg007/AgentPulse/internal/provider/codex"
 )
 
 // All returns the providers, the first being the one to assume when nothing
 // says otherwise.
 func All() []provider.Provider {
-	return []provider.Provider{claude.Adapter{}}
+	return []provider.Provider{claude.Adapter{}, codex.Adapter{}}
 }
 
 // ByCommand finds a provider by its command-line name.

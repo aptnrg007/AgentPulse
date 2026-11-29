@@ -46,7 +46,11 @@ agentpulse install             # every supported agent found, with usage export
 agentpulse doctor
 ```
 
-Only Claude Code is supported so far. `--no-usage` leaves token usage off. If
+Claude Code and Codex are supported. **Codex runs new hooks only after you
+approve them**: start `codex` and run `/hooks`. Codex reports token usage through
+its hooks, so nothing else needs setting up there; see
+[providers/codex.md](providers/codex.md). `--no-usage` leaves Claude Code's usage
+export off. If
 your settings already send telemetry somewhere else, only the hooks are added.
 `agentpulse install claude` does one agent, without usage unless you add
 `--usage`.

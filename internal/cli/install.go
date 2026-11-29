@@ -97,6 +97,11 @@ func installCmd() *cobra.Command {
 					return err
 				}
 			}
+			if next, ok := p.(provider.PostInstall); ok {
+				if _, err := fmt.Fprintln(c.OutOrStdout(), next.AfterInstall()); err != nil {
+					return err
+				}
+			}
 			return notePromptStorage(c.OutOrStdout())
 		}
 		cmd.AddCommand(sub)
@@ -128,6 +133,9 @@ func installAll(cmd *cobra.Command, dryRun, withUsage bool) error {
 		done = append(done, target{p, path})
 		if note != "" {
 			notes = append(notes, p.Name()+": "+note)
+		}
+		if next, ok := p.(provider.PostInstall); ok {
+			notes = append(notes, p.Name()+": "+next.AfterInstall())
 		}
 	}
 	if present == 0 {

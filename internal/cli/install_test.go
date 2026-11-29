@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/aptnrg007/AgentPulse/internal/provider/claude"
+	"github.com/aptnrg007/AgentPulse/internal/provider/codex"
 )
 
 func execute(t *testing.T, args ...string) string {
@@ -29,6 +30,7 @@ func sandbox(t *testing.T) (userFile, projectFile string) {
 	dir := t.TempDir()
 	t.Setenv("HOME", filepath.Join(dir, "home"))
 	t.Setenv("CLAUDE_CONFIG_DIR", "")
+	t.Setenv("CODEX_HOME", "")
 	t.Setenv("AGENTPULSE_HOME", filepath.Join(dir, "agentpulse"))
 	project := filepath.Join(dir, "project")
 	if err := os.Mkdir(project, 0o700); err != nil {
@@ -37,7 +39,10 @@ func sandbox(t *testing.T) (userFile, projectFile string) {
 	t.Chdir(project)
 	old, oldHost, oldVersion := executable, hostName, claude.InstalledVersion
 	t.Cleanup(func() { executable, hostName, claude.InstalledVersion = old, oldHost, oldVersion })
-	// Never the real claude command.
+	// Never the real claude or codex command.
+	oldCodex := codex.InstalledVersion
+	t.Cleanup(func() { codex.InstalledVersion = oldCodex })
+	codex.InstalledVersion = func(context.Context) (string, error) { return "codex-cli 0.172.0\n", nil }
 	claude.InstalledVersion = func(context.Context) (string, error) { return "2.1.332 (Claude Code)\n", nil }
 	hostName = func() (string, error) { return "testhost", nil }
 	executable = func() (string, error) { return "/opt/bin/agentpulse", nil }
@@ -202,5 +207,28 @@ func TestInstallRecordsTheInventory(t *testing.T) {
 	execute(t, "uninstall")
 	if status := execute(t, "status"); strings.Contains(status, "Installed ") {
 		t.Errorf("still recorded:\n%s", status)
+	}
+}
+
+// The one command covers Codex too, and says what only the user can do.
+func TestInstallAllWithCodex(t *testing.T) {
+	userFile, _ := sandbox(t)
+	t.Setenv("PATH", "")
+	codexDir := filepath.Join(os.Getenv("HOME"), ".codex")
+	if err := os.MkdirAll(codexDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	hooksFile := filepath.Join(codexDir, "hooks.json")
+
+	out := execute(t, "install")
+	if !strings.Contains(out, "Claude Code: not found") || !strings.Contains(out, "installed in "+hooksFile) ||
+		!strings.Contains(out, "run /hooks") || exists(userFile) {
+		t.Fatalf("install: %s", out)
+	}
+	if status := execute(t, "status"); !strings.Contains(status, "Codex 0.172.0: 14 events in "+hooksFile) {
+		t.Errorf("status: %s", status)
+	}
+	if out := execute(t, "uninstall"); !strings.Contains(out, "removed from "+hooksFile) || exists(hooksFile) {
+		t.Errorf("uninstall: %s", out)
 	}
 }

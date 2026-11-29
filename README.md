@@ -1,6 +1,6 @@
 # AgentPulse
 
-Local-first observability, analytics, and security monitoring for AI coding assistants. Track usage, execution activity, costs, and security risks. Claude Code is the first provider.
+Local-first observability, analytics, and security monitoring for AI coding assistants. Track usage, execution activity, costs, and security risks. Claude Code and [Codex](docs/providers/codex.md) are supported.
 
 **Status:** v0.1.0 is being prepared. Sessions, tool activity, token usage, cost estimates and security findings are recorded locally and readable from the command line and a dashboard. Findings are pattern matches, not protection. Nothing is blocked unless you turn on the [prompt policy](docs/security.md#the-prompt-policy). Used with Claude Code 2.1.332 on Linux (WSL2); on macOS only the automated tests have run so far.
 

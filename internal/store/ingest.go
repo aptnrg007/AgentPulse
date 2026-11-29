@@ -81,6 +81,11 @@ func (s *Store) ingest(ctx context.Context, e event.Envelope) error {
 	if _, err := insertFindings(ctx, tx, e, e.Findings); err != nil {
 		return err
 	}
+	if r, ok := usageFromEvent(e); ok {
+		if err := insertAPIRequest(ctx, tx, r); err != nil {
+			return err
+		}
+	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("commit: %w", err)
 	}
@@ -172,6 +177,15 @@ func insertEvent(ctx context.Context, tx *sql.Tx, e event.Envelope) (bool, error
 	return n == 1, nil
 }
 
+// sessionModel is the model an event says the session uses: a subagent's is
+// its own.
+func sessionModel(e event.Envelope) string {
+	if e.Correlation.AgentID != "" {
+		return ""
+	}
+	return e.ModelName()
+}
+
 // updateSession folds the event into its session row. Events can arrive out of
 // order when a spool is replayed, so every rule compares times.
 func updateSession(ctx context.Context, tx *sql.Tx, e event.Envelope, projectID any, inserted bool) error {
@@ -206,7 +220,7 @@ func updateSession(ctx context.Context, tx *sql.Tx, e event.Envelope, projectID 
 		WHERE id = :id`,
 		sql.Named("id", e.SessionID), sql.Named("ts", e.Time.UnixMilli()),
 		sql.Named("started", started), sql.Named("project", projectID),
-		sql.Named("model", null(e.ModelName())), sql.Named("cwd", null(dataString(e, "cwd"))),
+		sql.Named("model", null(sessionModel(e))), sql.Named("cwd", null(dataString(e, "cwd"))),
 		sql.Named("transcript", null(dataString(e, "transcript_path"))),
 		sql.Named("prompts", prompts), sql.Named("tools", tools), sql.Named("failures", failures))
 	if err != nil {

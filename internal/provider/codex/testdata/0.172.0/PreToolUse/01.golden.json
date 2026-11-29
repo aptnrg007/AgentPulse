@@ -1,0 +1,46 @@
+{
+  "spec": "agentpulse.event/v1",
+  "id": "evt_rimj2lgzpprxd7xyq2zoxtvmo6",
+  "time": "2026-11-29T10:57:56Z",
+  "provider": {
+    "name": "codex",
+    "version": null
+  },
+  "session_id": "codex:01a226f4-1145-73f3-9059-e99d53e4b7e5",
+  "project": null,
+  "kind": "tool.started",
+  "event_name": "PreToolUse",
+  "model": {
+    "vendor": "openai",
+    "name": "gpt-6-luna"
+  },
+  "correlation": {
+    "prompt_id": "01a226f4-50b2-7f31-a74d-94a0e7a21aac",
+    "tool_use_id": "exec-ce6a746c-1d39-4934-b142-4ec023710be5",
+    "agent_id": null,
+    "agent_type": null
+  },
+  "tool": {
+    "name": "Bash",
+    "category": "shell",
+    "target": "temp_file=$(mktemp /tmp/ap-record-check.XXXXXX) \u0026\u0026 printf 'temporary file check\\n' \u003e \"$temp_file\" \u0026\u0026 cat \"$temp_file\" \u0026\u0026 rm \"$temp_file\" \u0026\u0026 if [ ! -e \"$temp_file\" ]; then printf 'deleted\\n'; else printf 'still exists\\n'; exit 1; fi",
+    "mcp_server": null
+  },
+  "outcome": null,
+  "privacy": {
+    "content_captured": true,
+    "redactions": 0,
+    "detector_hits": []
+  },
+  "content": {
+    "tool_input": {
+      "command": "temp_file=$(mktemp /tmp/ap-record-check.XXXXXX) \u0026\u0026 printf 'temporary file check\\n' \u003e \"$temp_file\" \u0026\u0026 cat \"$temp_file\" \u0026\u0026 rm \"$temp_file\" \u0026\u0026 if [ ! -e \"$temp_file\" ]; then printf 'deleted\\n'; else printf 'still exists\\n'; exit 1; fi"
+    }
+  },
+  "provider_data": {
+    "cwd": "/home/user/ap-record",
+    "hook_event_name": "PreToolUse",
+    "permission_mode": "default",
+    "transcript_path": "/home/user/.codex/sessions/2026/11/29/rollout-2026-11-29T10-57-39-01a226f4-1145-73f3-9059-e99d53e4b7e5.jsonl"
+  }
+}

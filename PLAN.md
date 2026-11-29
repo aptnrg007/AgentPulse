@@ -314,6 +314,12 @@ Order from here: A1, A2, P3, A3, A4, then P4, P5, P6, P7.
 (never bypassed), usage from `PostModelRequest`, file paths and written lines from
 `apply_patch`, reduced capabilities for older versions.
 
+- [x] **P3.1** Shared hook-file editing, salvage and file-input reading.
+- [x] **P3.2** Adapter, install, diagnostics and capabilities, from one recorded session (8 events) and OpenAI's schemas.
+- [x] **P3.3** Token usage into the common tables; OpenAI list prices for estimates.
+- [ ] **P3.4** A live session with the installed hooks. Record a failed command, an approval and denial, `apply_patch`, an interrupt, a subagent and `/compact`; correct what differs.
+- Later: warn, block and notices for Codex.
+
 ## P4 — Antigravity CLI
 
 `~/.gemini/config/hooks.json`, one named entry. **Gate:** no registration until a

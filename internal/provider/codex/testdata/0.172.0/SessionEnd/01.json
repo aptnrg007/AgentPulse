@@ -1,0 +1,10 @@
+{
+  "received_at": "2026-11-29T11:23:43.160826154Z",
+  "payload": {
+    "cwd": "/home/user/ap-record",
+    "hook_event_name": "SessionEnd",
+    "reason": "other",
+    "session_id": "01a226f4-1145-73f3-9059-e99d53e4b7e5",
+    "transcript_path": "/home/user/.codex/sessions/2026/11/29/rollout-2026-11-29T10-57-39-01a226f4-1145-73f3-9059-e99d53e4b7e5.jsonl"
+  }
+}

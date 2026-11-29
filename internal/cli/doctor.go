@@ -93,9 +93,15 @@ func diagnose(ctx context.Context) ([]finding, error) {
 		if err != nil {
 			return nil, err
 		}
+		hooks = append(hooks, reg.provider.Diagnose(ctx)...)
+		hooks = append(hooks, capabilityCheck(reg.provider))
+		// With several agents, each line says which it is about.
+		if len(regs) > 1 {
+			for i := range hooks {
+				hooks[i].Text = reg.provider.Name() + ": " + hooks[i].Text
+			}
+		}
 		out = append(out, hooks...)
-		out = append(out, reg.provider.Diagnose(ctx)...)
-		out = append(out, capabilityCheck(reg.provider))
 	}
 	out = append(out, checkDatabase(ctx, home, regs[0].provider.Name())...)
 	spool, err := checkSpool(home)

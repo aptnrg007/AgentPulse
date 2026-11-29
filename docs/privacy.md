@@ -37,6 +37,11 @@ operating system and architecture, and which hooks it added: the settings file's
 path, the binary, the events, the agent's version and when. `uninstall` removes
 the entry for that file. None of it leaves the machine.
 
+## Codex
+
+The same is stored for Codex, from its hooks: also the model, and per model
+request the token counts. Its replies are not stored.
+
 ## Session diffs
 
 The dashboard's "Show diff" runs `git` in the session's repository when you ask.

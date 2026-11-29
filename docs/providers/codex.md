@@ -7,7 +7,10 @@ under "Seen" is still only documentation.
 ## Seen
 
 `SessionStart`, `UserPromptSubmit`, `PreModelRequest` (2), `PostModelRequest` (2),
-`PreToolUse`, `PostToolUse`, `Stop`.
+`PreToolUse`, `PostToolUse`, `Stop`, `SessionEnd`.
+
+- `SessionEnd` arrived about 25 minutes after the last turn, with `reason`
+  `other` and no `model`.
 
 - No payload has a timestamp: stamp on receipt.
 - All carry `session_id`, `cwd`, `hook_event_name`, `model`, `transcript_path`.
@@ -35,6 +38,30 @@ and output counts is unconfirmed.
 
 ## Not yet seen
 
-`SessionEnd`, `PermissionRequest`, `Interrupt`, `PreCompact`, `PostCompact`,
-`SubagentStart`, `SubagentStop`; a failed command; `apply_patch`; whether a hook
-that prints nothing on `Stop` causes any warning.
+`PermissionRequest`, `Interrupt`, `PreCompact`, `PostCompact`, `SubagentStart`,
+`SubagentStop`; a failed command; `apply_patch`; whether a hook that prints
+nothing on `Stop` causes any warning. These are handled as OpenAI's schemas
+describe them and declared `partial` in `agentpulse providers`.
+
+## How AgentPulse records it
+
+| Codex | AgentPulse |
+| --- | --- |
+| `turn_id` | `correlation.prompt_id` |
+| `PostToolUse` | `tool.completed` with **no outcome**: success is not reported |
+| `PreModelRequest`, `PostModelRequest` | `model.requested`, `model.completed`; left out of the timeline |
+| `token_usage` | stored once per request and attempt, source `hook`; `input` excludes the cached part |
+| `Interrupt` | `turn.failed`, `interrupted` |
+| `apply_patch` | target is the first file; every file is checked, and added lines are scanned |
+
+Hooks go in `$CODEX_HOME/hooks.json` (default `~/.codex/`), or
+`.codex/hooks.json` with `--project`. `config.toml` is not edited. Codex runs
+them only after they are approved with `/hooks`; AgentPulse never bypasses that.
+The hook prints nothing. The prompt policy and notices do not apply to Codex.
+
+Costs are estimates from OpenAI's list prices
+(<https://developers.openai.com/api/docs/pricing>, read 2026-11-29), standard
+tier. Its two cache-write columns, 30 minutes and 12 hours, are stored as the
+table's shorter and longer write rates; Codex does not say which applies, so the
+shorter is used. Reasoning tokens are assumed to be inside the output count,
+which is unconfirmed.

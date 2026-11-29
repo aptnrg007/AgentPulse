@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/aptnrg007/AgentPulse/internal/event"
 	"github.com/aptnrg007/AgentPulse/internal/usage"
 )
 
@@ -22,21 +23,8 @@ func (s *Store) IngestAPIRequests(ctx context.Context, requests []usage.APIReque
 		}
 		defer tx.Rollback() //nolint:errcheck // a no-op after Commit
 		for _, r := range requests {
-			var cost any
-			if r.ReportedCostUSD != nil {
-				cost = *r.ReportedCostUSD
-			}
-			if _, err := tx.ExecContext(ctx, `
-				INSERT OR IGNORE INTO api_requests (provider, request_id, session_id, ts, prompt_id, agent_id, model,
-					query_source, speed, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens,
-					cache_write_5m_tokens, cache_write_1h_tokens, reported_cost_usd, duration_ms, ingested_at,
-					reasoning_tokens, source)
-				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-				r.Provider(), r.RequestID, r.SessionID, r.Time.UnixMilli(), null(r.PromptID), null(r.AgentID), r.Model,
-				null(r.QuerySource), null(r.Speed), r.InputTokens, r.OutputTokens, r.CacheReadTokens, r.CacheWriteTokens,
-				r.CacheWrite5mTokens, r.CacheWrite1hTokens, cost, r.DurationMS, time.Now().UnixMilli(),
-				r.ReasoningTokens, cmp.Or(r.Source, "otel")); err != nil {
-				return fmt.Errorf("insert api request: %w", err)
+			if err := insertAPIRequest(ctx, tx, r); err != nil {
+				return err
 			}
 		}
 		if err := tx.Commit(); err != nil {
@@ -44,6 +32,53 @@ func (s *Store) IngestAPIRequests(ctx context.Context, requests []usage.APIReque
 		}
 		return nil
 	})
+}
+
+// insertAPIRequest stores one request, unless it is already there.
+func insertAPIRequest(ctx context.Context, tx *sql.Tx, r usage.APIRequest) error {
+	var cost any
+	if r.ReportedCostUSD != nil {
+		cost = *r.ReportedCostUSD
+	}
+	_, err := tx.ExecContext(ctx, `
+		INSERT OR IGNORE INTO api_requests (provider, request_id, session_id, ts, prompt_id, agent_id, model,
+			query_source, speed, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens,
+			cache_write_5m_tokens, cache_write_1h_tokens, reported_cost_usd, duration_ms, ingested_at,
+			reasoning_tokens, source)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		r.Provider(), r.RequestID, r.SessionID, r.Time.UnixMilli(), null(r.PromptID), null(r.AgentID), r.Model,
+		null(r.QuerySource), null(r.Speed), r.InputTokens, r.OutputTokens, r.CacheReadTokens, r.CacheWriteTokens,
+		r.CacheWrite5mTokens, r.CacheWrite1hTokens, cost, r.DurationMS, time.Now().UnixMilli(),
+		r.ReasoningTokens, cmp.Or(r.Source, "otel"))
+	if err != nil {
+		return fmt.Errorf("insert api request: %w", err)
+	}
+	return nil
+}
+
+// usageFromEvent is the request a completed model event reports, for agents
+// whose hooks carry token usage.
+func usageFromEvent(e event.Envelope) (usage.APIRequest, bool) {
+	u, id := e.Usage, string(e.Correlation.RequestID)
+	if e.Kind != event.ModelCompleted || u == nil || e.Model == nil || id == "" {
+		return usage.APIRequest{}, false
+	}
+	// A retry is another request.
+	if attempt := fmt.Sprint(e.ProviderData["attempt"]); attempt != "1" && attempt != "<nil>" {
+		id += "/" + attempt
+	}
+	count := func(n *int64) int64 {
+		if n == nil {
+			return 0
+		}
+		return *n
+	}
+	return usage.APIRequest{
+		RequestID: id, SessionID: e.SessionID, Time: e.Time, Model: e.Model.Name, Source: "hook",
+		PromptID: string(e.Correlation.PromptID), AgentID: string(e.Correlation.AgentID),
+		QuerySource: dataString(e, "request_kind"), InputTokens: count(u.Input), OutputTokens: count(u.Output),
+		CacheReadTokens: count(u.CacheRead), CacheWriteTokens: count(u.CacheWrite), ReasoningTokens: u.Reasoning,
+	}, true
 }
 
 // ListAPIRequests returns requests since a time, oldest first, with the project
