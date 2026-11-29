@@ -326,8 +326,18 @@ sessions may appear as Claude Code's.
 
 ## Prompt policy replies
 
-**Documented, not yet observed.** For `UserPromptSubmit` the hook prints
+For `UserPromptSubmit` the hook prints
 `{"decision":"block","reason":…,"hookSpecificOutput":{"hookEventName":"UserPromptSubmit","suppressOriginalPrompt":true}}`
-or `{"systemMessage":…}`. Still to prove: that a block stops the model request,
-that the warning is shown to the user, what the transcript and history keep, and
-whether the next prompt gets a new `prompt_id`.
+or `{"systemMessage":…}`.
+
+**Block, observed** in one interactive session, Claude Code 2.1.332, Linux
+(2026-11-29), with a fake password:
+
+- The prompt was rejected. The transcript has a `system` entry "UserPromptSubmit
+  operation blocked by hook:" followed by the reason, and no `Original prompt:`.
+- The blocked prompt was in no file under `~/.claude`, the transcript and
+  prompt history included, searched just after the session. The documentation
+  says they can contain it, so do not rely on this.
+- The next prompt was answered normally and had a new `prompt_id`.
+
+**Warn is documented, not yet observed:** whether the message is shown.
