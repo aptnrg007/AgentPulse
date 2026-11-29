@@ -93,10 +93,11 @@ func installCmd() *cobra.Command {
 				return err
 			}
 			if withUsage && hasUsage {
-				_, err := fmt.Fprintln(c.OutOrStdout(), usage.UsageNote())
-				return err
+				if _, err := fmt.Fprintln(c.OutOrStdout(), usage.UsageNote()); err != nil {
+					return err
+				}
 			}
-			return nil
+			return notePromptStorage(c.OutOrStdout())
 		}
 		cmd.AddCommand(sub)
 	}
@@ -138,6 +139,9 @@ func installAll(cmd *cobra.Command, dryRun, withUsage bool) error {
 			if _, err := fmt.Fprintln(out, note); err != nil {
 				return err
 			}
+		}
+		if err := notePromptStorage(out); err != nil {
+			return err
 		}
 	}
 	return errors.Join(failures...)

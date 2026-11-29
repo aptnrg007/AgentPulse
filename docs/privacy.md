@@ -23,6 +23,8 @@ For each hook event:
 - model, permission mode, Claude Code version, why a session started or ended,
   and notification type
 - how many times each secret detector matched
+- **the text of your prompts**, redacted and cut to 32 KB. To store none of it,
+  set `capture.prompts = false`. AgentPulse 0.1 did not store prompts by default.
 
 The target is part of a tool's input. If your commands, paths or search patterns
 are sensitive, treat the database as sensitive.
@@ -67,7 +69,6 @@ no password: any program on your machine can send it data.
 
 | Setting | Adds |
 | --- | --- |
-| `capture.prompts = true` | prompt text, redacted |
 | `capture.tool_inputs = true` | the whole tool input (including file contents that are written), redacted |
 
 ## Never stored

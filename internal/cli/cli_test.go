@@ -18,7 +18,7 @@ func TestCommands(t *testing.T) {
 		{name: "version", args: []string{"version"}, want: []string{"agentpulse dev\n"}},
 		{name: "config path", args: []string{"config", "path"}, want: []string{"config.toml\n"}},
 		{name: "show defaults", args: []string{"config", "show"},
-			want: []string{"prompts = false", "deadline_ms = 250", `idle_timeout = "2h0m0s"`, `level = "info"`}},
+			want: []string{"prompts = true", "deadline_ms = 250", `idle_timeout = "2h0m0s"`, `level = "info"`}},
 		{name: "show overrides", file: "[capture]\ntool_inputs = true\n", args: []string{"config", "show"},
 			want: []string{"tool_inputs = true"}},
 		{name: "show broken file", file: "nope = 1\n", args: []string{"config", "show"}, wantErr: "unknown keys: nope"},

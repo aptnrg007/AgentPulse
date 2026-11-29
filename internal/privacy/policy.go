@@ -65,8 +65,15 @@ func Apply(e *event.Envelope, p Policy) {
 	if c := e.Content; c != nil {
 		switch {
 		case c.Prompt != "" && p.Prompts:
-			count(Scan(c.Prompt))
-			kept.Prompt = keep(c.Prompt)
+			// Redacted whole and then cut, so that no part of a secret is
+			// left by the cut.
+			hits := Scan(c.Prompt)
+			count(hits)
+			redactions += len(hits)
+			kept.Prompt = replace(c.Prompt, hits)
+			if len(kept.Prompt) > MaxPromptBytes {
+				kept.Prompt = truncate(kept.Prompt, MaxPromptBytes) + truncatedMark
+			}
 		case c.Prompt != "":
 			count(Scan(truncate(c.Prompt, p.ScanBytes)))
 		}
@@ -95,6 +102,11 @@ func Apply(e *event.Envelope, p Policy) {
 	slices.SortFunc(hits, func(a, b event.DetectorHit) int { return strings.Compare(a.Rule, b.Rule) })
 	e.Privacy = event.Privacy{ContentCaptured: e.Content != nil, Redactions: redactions, DetectorHits: hits}
 }
+
+// MaxPromptBytes is how much of a prompt is stored.
+const MaxPromptBytes = 32 << 10
+
+const truncatedMark = "…[TRUNCATED]"
 
 // truncate cuts s to at most n bytes on a character boundary.
 func truncate(s string, n int) string {

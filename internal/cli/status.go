@@ -159,6 +159,7 @@ func statusCmd() *cobra.Command {
 				{"Sessions", strconv.Itoa(stats.Sessions)},
 				{"Events", strconv.Itoa(stats.Events)},
 				{"Last event", timestamp(stats.LastEvent)},
+				{"Prompts", promptStorage(a.cfg)},
 				{"Spool", spool},
 			}, append(hookRows(regs), inventory...)...))
 		},

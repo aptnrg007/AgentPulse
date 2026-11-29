@@ -153,6 +153,9 @@ func TestInstallAll(t *testing.T) {
 		!strings.Contains(out, "Restart running Claude Code sessions") {
 		t.Errorf("install: %s", out)
 	}
+	if out := execute(t, "install"); !strings.Contains(out, "Prompts: stored, with secrets redacted") {
+		t.Errorf("install does not say what happens to prompts: %s", out)
+	}
 	if got := read(); !strings.Contains(got, `"hooks"`) || !strings.Contains(got, "OTEL_EXPORTER_OTLP_LOGS_ENDPOINT") {
 		t.Errorf("settings: %s", got)
 	}

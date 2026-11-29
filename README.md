@@ -38,7 +38,7 @@ Usage arrives only while `serve` is running, from sessions started after the ins
   "source_url": "https://…", "effective_date": "2026-01-01" } }
 ```
 
-**Read [docs/privacy.md](docs/privacy.md) first.** By default, shell commands and file paths are stored. Secret redaction is pattern-based and misses some common forms.
+**Read [docs/privacy.md](docs/privacy.md) first.** By default, prompt text, shell commands and file paths are stored. Secret redaction is pattern-based and misses some common forms.
 
 ## Commands
 
@@ -82,7 +82,7 @@ Optional, in `~/.agentpulse/config.toml` (set `AGENTPULSE_HOME` to use another d
 
 ```toml
 [capture]
-prompts = false       # store prompt text
+prompts = true        # store prompt text, redacted
 tool_inputs = false   # store full tool inputs
 
 [hook]
@@ -100,7 +100,7 @@ days = 90             # sessions are deleted this long after their last event; 0
 level = "info"
 ```
 
-Unknown keys are an error. If the file is broken, the hook falls back to the defaults, which capture no content.
+Unknown keys are an error. If the file is broken, the hook falls back to the defaults and captures no content.
 
 ## Development
 

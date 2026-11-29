@@ -196,3 +196,21 @@ func TestApplyOnFixtures(t *testing.T) {
 		t.Errorf("detector hit entries = %d, want %d", seen, want)
 	}
 }
+
+// A long prompt is stored cut, and a secret across the cut is not left behind
+// in part.
+func TestApplyCutsLongPrompts(t *testing.T) {
+	key := "AKIA" + "IOSFODNN7EXAMPLE"
+	for _, before := range []int{MaxPromptBytes - 8, MaxPromptBytes + 100, 10} {
+		e := event.Envelope{Content: &event.Content{Prompt: strings.Repeat("a ", before/2) + key +
+			strings.Repeat(" b", MaxPromptBytes)}}
+		Apply(&e, Policy{Prompts: true})
+		got := e.Content.Prompt
+		if len(got) > MaxPromptBytes+len(truncatedMark) || !strings.HasSuffix(got, truncatedMark) {
+			t.Errorf("%d: %d bytes kept", before, len(got))
+		}
+		if strings.Contains(got, key[4:12]) || e.Privacy.Redactions != 1 || len(e.Privacy.DetectorHits) != 1 {
+			t.Errorf("%d: secret kept or not counted: %+v", before, e.Privacy)
+		}
+	}
+}

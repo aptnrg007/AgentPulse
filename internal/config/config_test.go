@@ -67,8 +67,8 @@ func TestLoad(t *testing.T) {
 					t.Fatalf("err = %v, want it to contain %q", err, tt.wantErr)
 				}
 				// A broken file must never switch content capture on.
-				if got != Default() {
-					t.Errorf("config on error = %+v, want defaults", got)
+				if got != fallback() || got.Capture != (Capture{}) {
+					t.Errorf("config on error = %+v, want defaults that capture nothing", got)
 				}
 				return
 			}

@@ -13,7 +13,8 @@ written to avoid them will avoid them.
 
 Secrets are removed before anything is written, by pattern. Forms it misses are
 listed in [privacy.md](privacy.md). Treat `~/.agentpulse/` as sensitive: it holds
-command lines and file paths.
+the text of your prompts (unless `capture.prompts = false`), command lines and
+file paths. A secret that no pattern recognises is stored as written.
 
 ## Local access
 
