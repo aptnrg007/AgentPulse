@@ -1,5 +1,5 @@
 {
-  "spec": "agentpulse.event/v0",
+  "spec": "agentpulse.event/v1",
   "id": "evt_01m8gjj3sdrh74z0e632w776f3",
   "time": "2026-11-28T07:57:48.717Z",
   "provider": {
@@ -9,6 +9,7 @@
   "session_id": "claude_code:63b2f316-1c86-40cc-88ce-add3f4539138",
   "project": null,
   "kind": "agent.stopped",
+  "event_name": "SubagentStop",
   "correlation": {
     "prompt_id": "a2f6f181-a1c5-494c-900d-149ce156f662",
     "tool_use_id": null,

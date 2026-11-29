@@ -1,5 +1,5 @@
 {
-  "spec": "agentpulse.event/v0",
+  "spec": "agentpulse.event/v1",
   "id": "evt_01m8gjg3rhg8naq3jk1j69rpvr",
   "time": "2026-11-28T07:56:43.153Z",
   "provider": {
@@ -9,6 +9,11 @@
   "session_id": "claude_code:63b2f316-1c86-40cc-88ce-add3f4539138",
   "project": null,
   "kind": "session.started",
+  "event_name": "SessionStart",
+  "model": {
+    "vendor": "anthropic",
+    "name": "claude-sonnet-5-5"
+  },
   "correlation": {
     "prompt_id": null,
     "tool_use_id": null,

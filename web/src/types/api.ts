@@ -30,11 +30,22 @@ export interface Envelope {
   session_id: string;
   project: { id: string; root: string } | null;
   kind: string;
+  event_name?: string;
+  model?: { vendor?: string; name: string };
+  usage?: {
+    input?: number;
+    output?: number;
+    cache_read?: number;
+    cache_write?: number;
+    reasoning?: number;
+    total?: number;
+  };
   correlation: {
     prompt_id: string | null;
     tool_use_id: string | null;
     agent_id: string | null;
     agent_type: string | null;
+    request_id?: string;
   };
   tool: { name: string; category: string; target: string | null; mcp_server: string | null } | null;
   outcome: { status: "ok" | "error"; duration_ms: number | null; error: string | null } | null;

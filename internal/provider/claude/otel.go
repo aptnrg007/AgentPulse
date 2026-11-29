@@ -139,6 +139,7 @@ func toolDecision(a attributeMap, session, version string, at time.Time) (event.
 		Provider:  event.Provider{Name: Provider, Version: event.NullString(version)},
 		SessionID: Provider + ":" + session,
 		Kind:      event.PermissionDecided,
+		EventName: "tool_decision",
 		Correlation: event.Correlation{
 			PromptID:  event.NullString(a.text("prompt.id")),
 			ToolUseID: event.NullString(toolUseID),

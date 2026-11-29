@@ -123,6 +123,7 @@ func Normalize(raw []byte, receivedAt time.Time) (event.Envelope, error) {
 		Provider:  event.Provider{Name: Provider},
 		SessionID: Provider + ":" + p.SessionID,
 		Kind:      kind,
+		EventName: p.HookEventName,
 		Correlation: event.Correlation{
 			PromptID:  event.NullString(p.PromptID),
 			ToolUseID: event.NullString(p.ToolUseID),
@@ -155,6 +156,9 @@ func Normalize(raw []byte, receivedAt time.Time) (event.Envelope, error) {
 		}
 	}
 
+	if kind == event.SessionStarted {
+		e.Model = event.NewModel(p.Model)
+	}
 	switch kind {
 	case event.ToolCompleted:
 		e.Outcome = &event.Outcome{Status: event.OK, DurationMS: duration(p)}

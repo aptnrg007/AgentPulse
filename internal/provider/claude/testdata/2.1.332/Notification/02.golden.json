@@ -1,5 +1,5 @@
 {
-  "spec": "agentpulse.event/v0",
+  "spec": "agentpulse.event/v1",
   "id": "evt_01m8gjdb1g92c4jfp8v4javcsr",
   "time": "2026-11-28T07:55:12.304Z",
   "provider": {
@@ -9,6 +9,7 @@
   "session_id": "claude_code:cf312479-7085-462a-a7ec-266e0ea37952",
   "project": null,
   "kind": "notification",
+  "event_name": "Notification",
   "correlation": {
     "prompt_id": "5e74477b-7811-4495-a156-2a6767dbbb32",
     "tool_use_id": null,

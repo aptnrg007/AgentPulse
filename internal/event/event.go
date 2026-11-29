@@ -1,5 +1,5 @@
-// Package event defines the provider-neutral v0 envelope that AgentPulse
-// stores. See docs/event-schema.md and schema.json.
+// Package event defines the envelope AgentPulse stores: one shape for every
+// agent. See docs/event-schema.md and schema.json.
 package event
 
 import (
@@ -12,13 +12,18 @@ import (
 	"time"
 )
 
-// Spec identifies the envelope version.
-const Spec = "agentpulse.event/v0"
+// Spec identifies the envelope version that is written. SpecV0, what v0.1
+// wrote, is still read: v1 only adds to it.
+const (
+	Spec   = "agentpulse.event/v1"
+	SpecV0 = "agentpulse.event/v0"
+)
 
 // Kind says what happened.
 type Kind string
 
-// The v0 kinds. Model requests are not events: see package usage.
+// The kinds. Whether an agent reports model requests as events is one of its
+// capabilities; Claude Code reports them only as telemetry (see package usage).
 const (
 	SessionStarted      Kind = "session.started"
 	SessionEnded        Kind = "session.ended"
@@ -36,6 +41,8 @@ const (
 	ContextCompacted    Kind = "context.compacted"
 	Notification        Kind = "notification"
 	ProviderUnknown     Kind = "provider.unknown"
+	ModelRequested      Kind = "model.requested"
+	ModelCompleted      Kind = "model.completed"
 )
 
 // Kinds lists every kind.
@@ -43,6 +50,7 @@ var Kinds = []Kind{
 	SessionStarted, SessionEnded, PromptSubmitted, ToolStarted, ToolCompleted,
 	ToolFailed, PermissionRequested, PermissionDenied, PermissionDecided, AgentStarted, AgentStopped,
 	TurnCompleted, TurnFailed, ContextCompacted, Notification, ProviderUnknown,
+	ModelRequested, ModelCompleted,
 }
 
 // aboutTool reports whether events of this kind must name a tool.
@@ -102,8 +110,13 @@ type Envelope struct {
 	Provider  Provider  `json:"provider"`
 	SessionID string    `json:"session_id"`
 	// Project is null until the writer resolves it from the working directory.
-	Project     *Project    `json:"project"`
-	Kind        Kind        `json:"kind"`
+	Project *Project `json:"project"`
+	Kind    Kind     `json:"kind"`
+	// EventName is what the agent calls the event.
+	EventName string `json:"event_name,omitempty"`
+	// Model and Usage are absent unless the agent reports them.
+	Model       *Model      `json:"model,omitempty"`
+	Usage       *Usage      `json:"usage,omitempty"`
 	Correlation Correlation `json:"correlation"`
 	Tool        *Tool       `json:"tool"`
 	Outcome     *Outcome    `json:"outcome"`
@@ -138,6 +151,27 @@ type Provider struct {
 	Version NullString `json:"version"`
 }
 
+// Model is the model an event is about.
+type Model struct {
+	// Vendor is who makes the model, which need not be who makes the agent.
+	// It is absent when the name is not recognised.
+	Vendor string `json:"vendor,omitempty"`
+	Name   string `json:"name"`
+}
+
+// Usage is what one model request consumed. A count the agent does not report
+// is absent, never zero.
+type Usage struct {
+	// Input is input that was not read from or written to a cache.
+	Input      *int64 `json:"input,omitempty"`
+	Output     *int64 `json:"output,omitempty"`
+	CacheRead  *int64 `json:"cache_read,omitempty"`
+	CacheWrite *int64 `json:"cache_write,omitempty"`
+	// Reasoning and Total are as reported: Reasoning may be part of Output.
+	Reasoning *int64 `json:"reasoning,omitempty"`
+	Total     *int64 `json:"total,omitempty"`
+}
+
 // Project is the repository or directory a session works in.
 type Project struct {
 	ID   string `json:"id"`
@@ -150,6 +184,8 @@ type Correlation struct {
 	ToolUseID NullString `json:"tool_use_id"`
 	AgentID   NullString `json:"agent_id"`
 	AgentType NullString `json:"agent_type"`
+	// RequestID pairs the start and end of a model request.
+	RequestID NullString `json:"request_id,omitempty"`
 }
 
 // Tool describes the tool an event is about.
@@ -197,7 +233,7 @@ func (e Envelope) Validate() error {
 		}
 	}
 
-	check(e.Spec == Spec, "spec is %q", e.Spec)
+	check(e.Spec == Spec || e.Spec == SpecV0, "spec is %q", e.Spec)
 	check(idPattern.MatchString(e.ID), "malformed id %q", e.ID)
 	check(!e.Time.IsZero(), "time is missing")
 	_, offset := e.Time.Zone()
@@ -219,6 +255,14 @@ func (e Envelope) Validate() error {
 	if o := e.Outcome; o != nil {
 		check(o.Status == OK || o.Status == Failed, "unknown status %q", o.Status)
 		check(o.DurationMS == nil || *o.DurationMS >= 0, "negative duration")
+	}
+	if m := e.Model; m != nil {
+		check(m.Name != "", "model.name is missing")
+	}
+	if u := e.Usage; u != nil {
+		for _, n := range []*int64{u.Input, u.Output, u.CacheRead, u.CacheWrite, u.Reasoning, u.Total} {
+			check(n == nil || *n >= 0, "negative token count")
+		}
 	}
 	check(e.Privacy.Redactions >= 0, "negative redaction count")
 	for _, h := range e.Privacy.DetectorHits {

@@ -38,6 +38,14 @@ func Apply(e *event.Envelope, p Policy) {
 		return replace(s, hits)
 	}
 
+	// Short names, but from the payload like the rest.
+	e.EventName = keep(e.EventName)
+	if e.Model != nil {
+		m := *e.Model
+		m.Name = keep(m.Name)
+		e.Model = &m
+	}
+
 	// The input holds everything the target was taken from, so hits are
 	// counted from it and only from the target when there is no input.
 	hasInput := e.Content != nil && len(e.Content.ToolInput) > 0

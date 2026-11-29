@@ -262,7 +262,7 @@ vendor and model (`anthropic`, `claude-opus-5-5`) and which tool. The vendor is
 the model's maker, which need not be the agent's. It is absent when the model is
 unknown or not recognised.
 
-- [ ] **P2.1** `agentpulse.event/v1`, additive: `event_name`, `model {vendor, name}`, `usage`, kinds `model.requested` and `model.completed`; readers accept v0 and v1. `input` means uncached input. `outcome` is omitted when unknown.
+- [x] **P2.1** `agentpulse.event/v1`, additive: `event_name`, `model {vendor, name}`, `usage`, kinds `model.requested` and `model.completed`; readers accept v0 and v1. `input` means uncached input. `outcome` is omitted when unknown.
 - [ ] **P2.2** Migration 0007: `api_requests` gains `provider`, `reasoning_tokens`, `source`, nullable token columns, key (provider, request_id); index sessions by provider. Upgrade test from a v0.1.0 database and spool.
 - [ ] **P2.3** Capabilities (yes, partial or no, per provider and version): `agentpulse providers`, `GET /api/providers`, `doctor`.
 
