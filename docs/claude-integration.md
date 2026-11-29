@@ -347,3 +347,10 @@ answered; the user confirmed the warning; the transcript holds it as a
 
 Not tested: other Claude Code versions, macOS, headless mode, and whether other
 events show a `systemMessage`.
+
+## Notices
+
+The hook prints `{"systemMessage":…}` for `PreToolUse` and `UserPromptSubmit`.
+**Not yet observed for `PreToolUse`:** that the message is shown, and that the
+permission prompt appears exactly as without it. `UserPromptSubmit` is the same
+reply as the prompt policy's warning, seen above.

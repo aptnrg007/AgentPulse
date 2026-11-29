@@ -299,7 +299,7 @@ Order from here: A1, A2, P3, A3, A4, then P4, P5, P6, P7.
 
 ## A4 — Notifications
 
-- [ ] **A4.1** First version: a message inside the agent for new high and critical findings, where the event is shown to honour one, plus the existing findings list. A setting turns it off. Desktop notifications, Slack, email and webhooks are not in v0.2.
+- [ ] **A4.1** First version: a message inside the agent for new high and critical findings, where the event is shown to honour one, plus the existing findings list. **Off until turned on** (decided with the user, 2026-11-29). On a tool call about to run and a submitted prompt; findings seen only in tool output are not announced. Desktop notifications, Slack, email and webhooks are not in v0.2.
 
 ## CLAUDE.md changes to apply with approval
 

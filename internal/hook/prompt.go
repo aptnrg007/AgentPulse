@@ -8,6 +8,7 @@ import (
 	"github.com/aptnrg007/AgentPulse/internal/policy"
 	"github.com/aptnrg007/AgentPulse/internal/privacy"
 	"github.com/aptnrg007/AgentPulse/internal/provider"
+	"github.com/aptnrg007/AgentPulse/internal/security"
 )
 
 // enforce applies the prompt policy to an event that has not been redacted yet,
@@ -55,3 +56,34 @@ func (h *handler) enforce(e *event.Envelope, head []byte) []byte {
 	e.ProviderData["policy_action"] = "warned"
 	return enforcer.PromptReply(false, "AgentPulse warning about your prompt: "+found+".")
 }
+
+// notice returns what to print to tell the user of the event's serious
+// findings, if they asked to be told. It names the rules that matched, never
+// anything from the event.
+func (h *handler) notice(e event.Envelope) []byte {
+	notifier, able := h.provider.(provider.Notifier)
+	if injected, _ := e.ProviderData["injected"].(bool); !able || injected {
+		return nil
+	}
+	var matched []string
+	for _, f := range e.Findings {
+		text := f.Rule + " (" + f.Severity + ")"
+		if slices.Contains(noticeSeverities, f.Severity) && !slices.Contains(matched, text) {
+			matched = append(matched, text)
+		}
+	}
+	if len(matched) == 0 {
+		return nil
+	}
+	p, err := policy.Load(h.home)
+	if err != nil {
+		h.log.Warn("prompt policy ignored", "error", err.Error())
+	}
+	if !p.Notices {
+		return nil
+	}
+	return notifier.Notice(e.EventName, "AgentPulse noticed: "+strings.Join(matched, ", ")+
+		". Nothing was stopped. See: agentpulse security findings list")
+}
+
+var noticeSeverities = []string{string(security.High), string(security.Critical)}

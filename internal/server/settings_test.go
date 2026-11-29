@@ -101,8 +101,26 @@ func TestSettingsPolicy(t *testing.T) {
 			t.Fatal(err)
 		}
 		_ = res.Body.Close()
-		if get("/api/settings", &got); res.StatusCode != 200 || got.PromptPolicy != mode || !got.CapturePrompts {
+		if get("/api/settings", &got); res.StatusCode != 200 || got.PromptPolicy != mode || !got.CapturePrompts || got.Notices {
 			t.Errorf("%s: %d %+v", mode, res.StatusCode, got)
 		}
+	}
+
+	// Notices and the prompt mode do not undo each other.
+	for _, body := range []string{`{"notices":true}`, `{"prompt_policy":"warn"}`} {
+		req, err := http.NewRequest(http.MethodPost, base+"/api/settings", strings.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Authorization", "Bearer "+token)
+		req.Header.Set("Content-Type", "application/json")
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = res.Body.Close()
+	}
+	if get("/api/settings", &got); !got.Notices || got.PromptPolicy != policy.Warn {
+		t.Errorf("%+v", got)
 	}
 }

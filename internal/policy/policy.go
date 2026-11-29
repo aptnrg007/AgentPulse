@@ -1,5 +1,6 @@
-// Package policy is what the user wants done about a submitted prompt that
-// contains a secret. It is kept in policy.toml, which AgentPulse owns.
+// Package policy is what the user wants AgentPulse to say or do inside an
+// agent. All of it is off by default. It is kept in policy.toml, which
+// AgentPulse owns.
 package policy
 
 import (
@@ -28,13 +29,16 @@ var Modes = []Mode{Skip, Warn, Block}
 
 // Policy is the contents of policy.toml.
 type Policy struct {
+	// Prompts is what happens to a submitted prompt that contains a secret.
 	Prompts Mode `toml:"prompts"`
+	// Notices tells the user, inside the agent, of high and critical findings.
+	Notices bool `toml:"notices"`
 }
 
 // Path is the location of policy.toml under home.
 func Path(home string) string { return filepath.Join(home, "policy.toml") }
 
-// Load reads the policy. A missing file skips everything. So does a file that
+// Load reads the policy. A missing file turns everything off. So does a file that
 // cannot be read or understood, with an error: a mistake must not stop the
 // user's prompts.
 func Load(home string) (Policy, error) {
@@ -48,9 +52,11 @@ func Load(home string) (Policy, error) {
 		return off, fmt.Errorf("load %s: %w", Path(home), err)
 	case len(meta.Undecoded()) > 0:
 		return off, fmt.Errorf("load %s: unknown key %s", Path(home), meta.Undecoded()[0])
-	case p.Prompts == "":
-		return off, nil
-	case !slices.Contains(Modes, p.Prompts):
+	}
+	if p.Prompts == "" {
+		p.Prompts = Skip
+	}
+	if !slices.Contains(Modes, p.Prompts) {
 		return off, fmt.Errorf("load %s: prompts is %q: it must be skip, warn or block", Path(home), p.Prompts)
 	}
 	return p, nil
@@ -69,7 +75,7 @@ func Save(home string, p Policy) error {
 		return fmt.Errorf("write policy: %w", err)
 	}
 	defer os.Remove(tmp.Name()) // fails harmlessly once renamed
-	_, werr := fmt.Fprintf(tmp, "# Written by `agentpulse policy set`.\nprompts = %q\n", p.Prompts)
+	_, werr := fmt.Fprintf(tmp, "# Written by `agentpulse policy set`.\nprompts = %q\nnotices = %t\n", p.Prompts, p.Notices)
 	if err := errors.Join(werr, tmp.Sync(), tmp.Close()); err != nil {
 		return fmt.Errorf("write policy: %w", err)
 	}

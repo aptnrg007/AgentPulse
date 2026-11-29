@@ -81,8 +81,8 @@ func diagnose(ctx context.Context) ([]finding, error) {
 	// A broken policy lets everything through without a word: say so here.
 	if p, err := policy.Load(home); err != nil {
 		out = append(out, bad(failed, "run: agentpulse policy set prompts <skip|warn|block>", "prompt policy: %v", err))
-	} else if p.Prompts != policy.Skip {
-		out = append(out, ok("prompt policy: %s", p.Prompts))
+	} else if p.Prompts != policy.Skip || p.Notices {
+		out = append(out, ok("policy: prompts %s, notices %t", p.Prompts, p.Notices))
 	}
 	regs, err := registrations()
 	if err != nil {

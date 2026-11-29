@@ -240,6 +240,7 @@ export type PromptPolicy = "skip" | "warn" | "block";
 export interface SettingsResponse {
   capture_prompts: boolean;
   prompt_policy: PromptPolicy;
+  notices: boolean;
   policy_agents: string[];
   warning?: string;
 }

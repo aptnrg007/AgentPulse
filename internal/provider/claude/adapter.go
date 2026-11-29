@@ -29,6 +29,7 @@ var (
 	_ provider.UsageSetup = Adapter{}
 
 	_ provider.PromptEnforcer = Adapter{}
+	_ provider.Notifier       = Adapter{}
 )
 
 // These are replaced in tests.

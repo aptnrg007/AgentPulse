@@ -1,6 +1,9 @@
 package claude
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"slices"
+)
 
 // PromptReply answers UserPromptSubmit. A block gives the reason and asks
 // Claude Code not to repeat the prompt in it; a warning is only a message to the
@@ -27,4 +30,17 @@ func (Adapter) PromptReply(block bool, message string) []byte {
 		return nil // lets the prompt through
 	}
 	return out
+}
+
+// noticeEvents are where a notice is given: when a call is attempted and when a
+// prompt is submitted, so that nothing is announced twice.
+var noticeEvents = []string{"PreToolUse", "UserPromptSubmit"}
+
+// Notice shows a message to the user. It holds no decision, so the call or
+// prompt goes on exactly as it would have.
+func (a Adapter) Notice(eventName, message string) []byte {
+	if !slices.Contains(noticeEvents, eventName) {
+		return nil
+	}
+	return a.PromptReply(false, message)
 }

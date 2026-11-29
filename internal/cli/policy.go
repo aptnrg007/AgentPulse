@@ -15,7 +15,7 @@ import (
 func policyCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "policy",
-		Short: "Choose what happens to a prompt that contains a secret",
+		Short: "Choose what AgentPulse says or does inside an agent",
 		Args:  cobra.NoArgs,
 		RunE:  func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 	}
@@ -37,19 +37,30 @@ func policyCmd() *cobra.Command {
 			},
 		},
 		&cobra.Command{
-			Use:       "set prompts skip|warn|block",
-			Short:     "Set it. skip records only; warn and block apply to the next prompt",
+			Use:       "set prompts skip|warn|block, or set notices on|off",
+			Short:     "Set one of them. Both apply from the next event",
 			Args:      cobra.ExactArgs(2),
-			ValidArgs: []string{"prompts"},
+			ValidArgs: []string{"prompts", "notices"},
 			RunE: func(cmd *cobra.Command, args []string) error {
-				if args[0] != "prompts" {
-					return fmt.Errorf("there is a policy for prompts only, not %q", args[0])
-				}
 				home, err := config.Home()
 				if err != nil {
 					return err
 				}
-				p := policy.Policy{Prompts: policy.Mode(args[1])}
+				// A broken file is replaced, with the other setting off.
+				p, err := policy.Load(home)
+				if err != nil {
+					fmt.Fprintln(cmd.ErrOrStderr(), "warning: replacing a policy file that could not be read:", err)
+				}
+				switch {
+				case args[0] == "prompts":
+					p.Prompts = policy.Mode(args[1])
+				case args[0] == "notices" && (args[1] == "on" || args[1] == "off"):
+					p.Notices = args[1] == "on"
+				case args[0] == "notices":
+					return fmt.Errorf("notices is on or off, not %q", args[1])
+				default:
+					return fmt.Errorf("there is a policy for prompts and notices, not %q", args[0])
+				}
 				if err := policy.Save(home, p); err != nil {
 					return err
 				}
@@ -67,20 +78,29 @@ var meanings = map[policy.Mode]string{
 }
 
 func describePolicy(out io.Writer, p policy.Policy) error {
-	if _, err := fmt.Fprintf(out, "Prompts containing a secret: %s (%s)\n", p.Prompts, meanings[p.Prompts]); err != nil {
+	notices := "off"
+	if p.Notices {
+		notices = "on (a message in the agent for high and critical findings; nothing is stopped)"
+	}
+	if _, err := fmt.Fprintf(out, "Prompts containing a secret: %s (%s)\nNotices: %s\n",
+		p.Prompts, meanings[p.Prompts], notices); err != nil {
 		return err
 	}
-	if p.Prompts == policy.Skip {
+	if p.Prompts == policy.Skip && !p.Notices {
 		return nil
 	}
 	for _, a := range registry.All() {
+		_, enforces := a.(provider.PromptEnforcer)
 		line := "applies to " + a.Name()
-		if _, ok := a.(provider.PromptEnforcer); !ok {
+		if !enforces {
 			line = "does not apply to " + a.Name() + ": it is only observed"
 		}
 		if _, err := fmt.Fprintln(out, line); err != nil {
 			return err
 		}
+	}
+	if p.Prompts == policy.Skip {
+		return nil
 	}
 	_, err := fmt.Fprintln(out, "It is pattern matching: some secrets are not recognised. "+
 		"If AgentPulse fails or is too slow, the prompt goes through.")

@@ -9,7 +9,7 @@ const modes: { mode: PromptPolicy; label: string; meaning: string }[] = [
   { mode: "block", label: "Block", meaning: "The prompt is rejected before the model processes it." },
 ];
 
-type Change = { capture_prompts: boolean } | { prompt_policy: PromptPolicy };
+type Change = { capture_prompts: boolean } | { prompt_policy: PromptPolicy } | { notices: boolean };
 
 function Controls({ loaded }: { loaded: SettingsResponse }) {
   // What a save returned, once there has been one.
@@ -45,6 +45,18 @@ function Controls({ loaded }: { loaded: SettingsResponse }) {
           Warn and block apply to {current.policy_agents.join(", ") || "no agent yet"}, from the next prompt.
           This is a safety net, not a security control: a secret no pattern recognises goes through, and so
           does any prompt if AgentPulse fails or is too slow.
+        </p>
+      </Card>
+
+      <Card title="Notices">
+        <label>
+          <input type="checkbox" checked={current.notices} disabled={busy}
+            onChange={(e) => save({ notices: e.target.checked })} />{" "}
+          Tell me inside the agent about high and critical findings
+        </label>
+        <p className="muted small">
+          A message when a tool call is about to run or a prompt is submitted, in{" "}
+          {current.policy_agents.join(", ") || "no agent yet"}. Nothing is blocked or approved.
         </p>
       </Card>
 

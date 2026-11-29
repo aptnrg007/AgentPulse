@@ -1,7 +1,7 @@
 // Package hook implements `agentpulse hook`, which a coding agent runs for
 // every event. Nothing here may fail loudly: no non-zero exit, no panic, and no
-// waiting past the deadline. It writes to stdout only to warn about or block a
-// prompt, under a policy the user turned on.
+// waiting past the deadline. It writes to stdout only what a policy the user
+// turned on asks for: a block or warning for a prompt, or a notice.
 package hook
 
 import (
@@ -238,8 +238,10 @@ func (h *handler) read(stdin io.Reader) (event.Envelope, error) {
 		e.Output = head // scanned for secrets, then discarded
 	}
 	// Decided on the text as typed, before anything slower.
+	replied := false
 	if out := h.enforce(&e, head); out != nil {
 		h.reply <- out
+		replied = true
 		// A blocked prompt's ID may be given to the next one, which must not
 		// then count as a repeat of this.
 		if e.ProviderData["policy_action"] == "blocked" {
@@ -254,6 +256,12 @@ func (h *handler) read(stdin io.Reader) (event.Envelope, error) {
 		ScanBytes:  h.cfg.Hook.ScanResponseBytes,
 	})
 	h.findings(&e, input)
+	// One message at most: the prompt policy's has already said it.
+	if !replied {
+		if out := h.notice(e); out != nil {
+			h.reply <- out
+		}
+	}
 	return e, nil
 }
 

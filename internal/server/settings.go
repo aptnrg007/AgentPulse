@@ -16,6 +16,7 @@ import (
 type settingsResponse struct {
 	CapturePrompts bool        `json:"capture_prompts"`
 	PromptPolicy   policy.Mode `json:"prompt_policy"`
+	Notices        bool        `json:"notices"`
 	// PolicyAgents are the agents whose prompts can be warned about or blocked.
 	PolicyAgents []string `json:"policy_agents"`
 	// Warning is set when a settings file cannot be read.
@@ -25,7 +26,7 @@ type settingsResponse struct {
 func (a *API) settings(*http.Request) (any, error) {
 	cfg, configErr := config.Load(a.Home)
 	p, policyErr := policy.Load(a.Home)
-	out := settingsResponse{CapturePrompts: cfg.Capture.Prompts, PromptPolicy: p.Prompts, PolicyAgents: []string{}}
+	out := settingsResponse{CapturePrompts: cfg.Capture.Prompts, PromptPolicy: p.Prompts, Notices: p.Notices, PolicyAgents: []string{}}
 	for _, agent := range registry.All() {
 		if _, ok := agent.(provider.PromptEnforcer); ok {
 			out.PolicyAgents = append(out.PolicyAgents, agent.Name())
@@ -61,25 +62,38 @@ func (a *API) saveSettings(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		CapturePrompts *bool        `json:"capture_prompts"`
 		PromptPolicy   *policy.Mode `json:"prompt_policy"`
+		Notices        *bool        `json:"notices"`
 	}
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<10))
 	dec.DisallowUnknownFields()
-	if err := dec.Decode(&in); err != nil || (in.CapturePrompts == nil) == (in.PromptPolicy == nil) {
-		reply(http.StatusBadRequest, errorResponse{`send one of "capture_prompts" or "prompt_policy"`})
-		return
-	}
-	var err error
-	switch {
-	case in.CapturePrompts != nil:
-		if err = config.SetCapturePrompts(a.Home, *in.CapturePrompts); err == nil {
-			a.Log.Info("capture.prompts changed from the dashboard", "capture_prompts", *in.CapturePrompts)
+	err := dec.Decode(&in)
+	named := 0
+	for _, set := range []bool{in.CapturePrompts != nil, in.PromptPolicy != nil, in.Notices != nil} {
+		if set {
+			named++
 		}
-	case !slices.Contains(policy.Modes, *in.PromptPolicy):
+	}
+	switch {
+	case err != nil || named != 1:
+		reply(http.StatusBadRequest, errorResponse{`send one of "capture_prompts", "prompt_policy" or "notices"`})
+		return
+	case in.PromptPolicy != nil && !slices.Contains(policy.Modes, *in.PromptPolicy):
 		reply(http.StatusBadRequest, errorResponse{"prompt_policy must be skip, warn or block"})
 		return
+	case in.CapturePrompts != nil:
+		err = config.SetCapturePrompts(a.Home, *in.CapturePrompts)
 	default:
-		if err = policy.Save(a.Home, policy.Policy{Prompts: *in.PromptPolicy}); err == nil {
-			a.Log.Info("prompt policy changed from the dashboard", "prompt_policy", string(*in.PromptPolicy))
+		// A broken file is not replaced from here: it would switch the other
+		// setting off without a word.
+		var p policy.Policy
+		if p, err = policy.Load(a.Home); err == nil {
+			if in.PromptPolicy != nil {
+				p.Prompts = *in.PromptPolicy
+			}
+			if in.Notices != nil {
+				p.Notices = *in.Notices
+			}
+			err = policy.Save(a.Home, p)
 		}
 	}
 	if err != nil {
@@ -88,5 +102,9 @@ func (a *API) saveSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	v, _ := a.settings(r)
+	if now, ok := v.(settingsResponse); ok {
+		a.Log.Info("setting changed from the dashboard", "capture_prompts", now.CapturePrompts,
+			"prompt_policy", string(now.PromptPolicy), "notices", now.Notices)
+	}
 	reply(http.StatusOK, v)
 }

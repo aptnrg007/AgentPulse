@@ -79,6 +79,14 @@ type PromptEnforcer interface {
 	PromptReply(block bool, message string) []byte
 }
 
+// Notifier is a Provider that can show the user a message from a hook without
+// deciding anything.
+type Notifier interface {
+	// Notice is what to print for the agent's event of that name, or nil if the
+	// message would not be shown there.
+	Notice(eventName, message string) []byte
+}
+
 // Level is how a check turned out.
 type Level int
 

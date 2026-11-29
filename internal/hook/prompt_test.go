@@ -125,3 +125,54 @@ func TestBlockDoesNotDependOnTheDatabase(t *testing.T) {
 		t.Errorf("spool = %s", s)
 	}
 }
+
+func TestNotices(t *testing.T) {
+	bash := func(event, command string) string {
+		return `{"session_id":"s1","hook_event_name":"` + event + `","tool_name":"Bash","tool_use_id":"t",` +
+			`"tool_input":{"command":"` + command + `"},"cwd":"/w"}`
+	}
+	const dangerous = "rm -rf /"
+	key := "AKIA" + "IOSFODNN7EXAMPLE"
+	for _, tt := range []struct {
+		name, policy, payload string
+		want                  string // a part of stdout; "" means silent
+	}{
+		{"off by default", "", bash("PreToolUse", dangerous), ""},
+		{"prompt policy alone", `prompts = "block"`, bash("PreToolUse", dangerous), ""},
+		{"before a dangerous call", "notices = true", bash("PreToolUse", dangerous), `{"systemMessage":"AgentPulse noticed: `},
+		{"not again afterwards", "notices = true", bash("PostToolUse", dangerous), ""},
+		{"nothing found", "notices = true", bash("PreToolUse", "ls"), ""},
+		{"only medium", "notices = true", promptPayload("password=letmein-now"), ""},
+		{"secret in a prompt", "notices = true", promptPayload("use " + key), "secret.exposed (high)"},
+		{"the policy's message only", "notices = true\nprompts = \"block\"", promptPayload("use " + key), `"decision":"block"`},
+		{"written by the agent", "notices = true", promptPayload("<agent-message from=x> " + key), ""},
+		{"broken policy", "notices = maybe", bash("PreToolUse", dangerous), ""},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			home := newHome(t, "[hook]\ndeadline_ms = 5000\n")
+			if tt.policy != "" {
+				if err := os.WriteFile(policy.Path(home), []byte(tt.policy), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			out := reply(t, tt.payload)
+			if (tt.want == "") != (out == "") || !strings.Contains(out, tt.want) {
+				t.Fatalf("stdout = %q, want %q", out, tt.want)
+			}
+			if out == "" {
+				return
+			}
+			var fields map[string]any
+			if err := json.Unmarshal([]byte(out), &fields); err != nil {
+				t.Fatalf("not one JSON object: %q", out)
+			}
+			// A notice never decides anything, and quotes nothing.
+			if strings.Contains(out, "noticed") && (len(fields) != 1 || fields["systemMessage"] == nil) {
+				t.Errorf("a notice with more than a message: %s", out)
+			}
+			if strings.Contains(out, "rm -rf") || strings.Contains(out, key[4:]) {
+				t.Errorf("quotes the payload: %s", out)
+			}
+		})
+	}
+}

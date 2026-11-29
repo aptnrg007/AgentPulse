@@ -30,6 +30,14 @@ accidents, **not a security control**:
 Blocking and warning have each been seen to work once, with Claude Code 2.1.332
 on Linux.
 
+## Notices
+
+`agentpulse policy set notices on` (off by default) makes the hook show a message
+inside the agent when a tool call about to run, or a submitted prompt, has a high
+or critical finding. It names the rules that matched. It makes no decision: the
+call and the permission prompts go on as they would have. Findings that appear
+only in a tool's output are not announced.
+
 ## Redaction
 
 Secrets are removed before anything is written, by pattern. Forms it misses are

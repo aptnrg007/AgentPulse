@@ -13,7 +13,7 @@ The full task plan is in `PLAN.md`. Read it at the start of every session and wo
 
 ## Non-negotiables
 
-1. **Never break the agent being observed.** `agentpulse hook` always exits 0, finishes within its 250 ms internal deadline, and never panics: wrap it in `recover`. It writes to stdout only what a provider requires, proven on a real install: a neutral reply, or, only under a prompt policy the user turned on, a block or warning for that prompt. By default it writes nothing for Claude Code. It never approves anything and never decides about a tool call.
+1. **Never break the agent being observed.** `agentpulse hook` always exits 0, finishes within its 250 ms internal deadline, and never panics: wrap it in `recover`. It writes to stdout only what a provider requires, proven on a real install: a neutral reply, or, only under a policy the user turned on, a block or warning for a prompt, or a notice about a finding. A notice is a message to the user and carries no decision. By default it writes nothing for Claude Code. It never approves anything and never decides about a tool call.
 2. **No raw secrets on disk.** Redaction happens in the hook process before any write: database, spool, logs or fixtures. Logs never contain payloads.
 3. **Never rewrite the user's settings file wholesale.** Edit it surgically with key order preserved, back it up first, write atomically, and remove only AgentPulse-owned handlers. Never round-trip settings through `map[string]any`.
 4. **Local only.** No network calls except the loopback listener of `serve` (127.0.0.1).
