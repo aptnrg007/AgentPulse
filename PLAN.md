@@ -270,7 +270,7 @@ unknown or not recognised.
 
 Decided with the user (2026-11-29): one machine, the user's own; nothing is sent
 off it. Prompt text is stored, redacted, with a setting to turn that off.
-**Awaiting review; no code yet.**
+Approved. The CLAUDE.md changes below are applied; each applies to the code once its task lands.
 
 Order from here: A1, A2, P3, A3, A4, then P4, P5, P6, P7.
 
