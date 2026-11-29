@@ -70,7 +70,7 @@ receiver takes no token but refuses browser requests. The dashboard loads nothin
 from elsewhere, which its content security policy enforces.
 
 `POST /api/settings` is the one request that changes anything: it sets
-`capture.prompts`. It must be JSON and from the dashboard's own origin, so that
+`capture.prompts` or the prompt policy. It must be JSON and from the dashboard's own origin, so that
 no other page can send it with the sign-in cookie.
 
 `GET /api/workstation` returns this machine and the hooks `install` added.

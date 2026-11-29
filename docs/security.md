@@ -11,7 +11,7 @@ command written to avoid them will avoid them.
 
 ## The prompt policy
 
-`agentpulse policy set prompts warn|block` makes the hook warn about, or reject, a
+`agentpulse policy set prompts warn|block`, or the dashboard's Settings page, makes the hook warn about, or reject, a
 submitted prompt in which a secret detector matches. It is a safety net against
 accidents, **not a security control**:
 

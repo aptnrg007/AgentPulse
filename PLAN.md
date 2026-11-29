@@ -295,6 +295,8 @@ Order from here: A1, A2, P3, A3, A4, then P4, P5, P6, P7.
 - Not a guarantee: patterns miss things, and the user can remove the hooks. Blocking happens after Enter, before the model processes the prompt.
 - Later, not in v0.2: blocking tool calls.
 
+- [x] **A3.4** The policy can be set from the dashboard's Settings page (brought forward from P6).
+
 ## A4 — Notifications
 
 - [ ] **A4.1** First version: a message inside the agent for new high and critical findings, where the event is shown to honour one, plus the existing findings list. A setting turns it off. Desktop notifications, Slack, email and webhooks are not in v0.2.
@@ -305,8 +307,6 @@ Order from here: A1, A2, P3, A3, A4, then P4, P5, P6, P7.
 - Rule 5: prompt text is stored, redacted, unless turned off. Tool inputs and outputs are as before.
 - `docs/security.md` and `docs/privacy.md` change to match.
 
-P6 also gains setting the policy from the dashboard, which needs an
-authenticated write endpoint that a web page cannot call.
 
 ## P3 — Codex
 

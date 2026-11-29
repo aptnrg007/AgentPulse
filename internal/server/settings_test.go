@@ -3,8 +3,11 @@ package server
 import (
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/aptnrg007/AgentPulse/internal/policy"
 )
 
 func TestSettings(t *testing.T) {
@@ -75,5 +78,31 @@ func TestSettings(t *testing.T) {
 	if code := send(map[string]string{"Authorization": "Bearer " + token, "Content-Type": "application/json"},
 		`{"capture_prompts":true}`); code != 200 {
 		t.Errorf("bearer: %d", code)
+	}
+}
+
+func TestSettingsPolicy(t *testing.T) {
+	_, get, base := apiServer(t)
+	var got settingsResponse
+	if code := get("/api/settings", &got); code != 200 || got.PromptPolicy != policy.Skip ||
+		!slices.Contains(got.PolicyAgents, "Claude Code") {
+		t.Fatalf("default: %d %+v", code, got)
+	}
+	for _, mode := range []policy.Mode{policy.Block, policy.Warn, policy.Skip} {
+		req, err := http.NewRequest(http.MethodPost, base+"/api/settings",
+			strings.NewReader(`{"prompt_policy":"`+string(mode)+`"}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Authorization", "Bearer "+token)
+		req.Header.Set("Content-Type", "application/json")
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = res.Body.Close()
+		if get("/api/settings", &got); res.StatusCode != 200 || got.PromptPolicy != mode || !got.CapturePrompts {
+			t.Errorf("%s: %d %+v", mode, res.StatusCode, got)
+		}
 	}
 }
