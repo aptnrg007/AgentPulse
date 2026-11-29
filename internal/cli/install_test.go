@@ -1,10 +1,13 @@
 package cli
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/aptnrg007/AgentPulse/internal/provider/claude"
 )
 
 func execute(t *testing.T, args ...string) string {
@@ -32,8 +35,11 @@ func sandbox(t *testing.T) (userFile, projectFile string) {
 		t.Fatal(err)
 	}
 	t.Chdir(project)
-	old := executable
-	t.Cleanup(func() { executable = old })
+	old, oldHost, oldVersion := executable, hostName, claude.InstalledVersion
+	t.Cleanup(func() { executable, hostName, claude.InstalledVersion = old, oldHost, oldVersion })
+	// Never the real claude command.
+	claude.InstalledVersion = func(context.Context) (string, error) { return "2.1.332 (Claude Code)\n", nil }
+	hostName = func() (string, error) { return "testhost", nil }
 	executable = func() (string, error) { return "/opt/bin/agentpulse", nil }
 	return filepath.Join(dir, "home", ".claude", "settings.json"),
 		filepath.Join(project, ".claude", "settings.local.json")
@@ -172,5 +178,26 @@ func TestInstallAllKeepsExistingTelemetry(t *testing.T) {
 	execute(t, "install", "claude", "--project")
 	if out := execute(t, "uninstall"); !strings.Contains(out, "still installed in "+projectFile) {
 		t.Errorf("uninstall: %s", out)
+	}
+}
+
+// install and uninstall keep the record of this machine and its hooks.
+func TestInstallRecordsTheInventory(t *testing.T) {
+	userFile, projectFile := sandbox(t)
+	if out := execute(t, "uninstall"); exists(filepath.Join(os.Getenv("AGENTPULSE_HOME"), "agentpulse.db")) {
+		t.Fatalf("uninstall created a database: %s", out)
+	}
+	execute(t, "install")
+	execute(t, "install", "claude", "--project")
+	status := execute(t, "status")
+	for _, want := range []string{"testhost (", "Claude Code 2.1.332: 15 events in " + userFile, "events in " + projectFile} {
+		if !strings.Contains(status, want) {
+			t.Errorf("status lacks %q:\n%s", want, status)
+		}
+	}
+	execute(t, "uninstall", "claude", "--project")
+	execute(t, "uninstall")
+	if status := execute(t, "status"); strings.Contains(status, "Installed ") {
+		t.Errorf("still recorded:\n%s", status)
 	}
 }

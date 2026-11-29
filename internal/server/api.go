@@ -91,6 +91,11 @@ type (
 		Options store.SearchOptions `json:"options"`
 		Kinds   []event.Kind        `json:"kinds"`
 	}
+	workstationResponse struct {
+		// Workstation is null until something has been installed.
+		Workstation   *store.Workstation   `json:"workstation"`
+		Installations []store.Installation `json:"installations"`
+	}
 	providersResponse struct {
 		Providers []provider.Info `json:"providers"`
 	}
@@ -98,6 +103,16 @@ type (
 		Error string `json:"error"`
 	}
 )
+
+func (a *API) workstation(r *http.Request) (any, error) {
+	var out workstationResponse
+	var err error
+	if out.Workstation, err = a.DB.Workstation(r.Context()); err != nil {
+		return nil, err
+	}
+	out.Installations, err = a.DB.Installations(r.Context())
+	return out, err
+}
 
 // providers is what each supported agent reports.
 func providers() providersResponse {
@@ -159,6 +174,7 @@ func (a *API) register(mux *http.ServeMux) {
 	handle("/api/usage", a.usage)
 	handle("/api/findings", a.findings)
 	handle("/api/search", a.search)
+	handle("/api/workstation", a.workstation)
 	handle("/api/providers", func(*http.Request) (any, error) { return providers(), nil })
 	mux.HandleFunc("GET /api/events/stream", a.stream)
 	handle("/api/", func(*http.Request) (any, error) { return nil, store.ErrNotFound })

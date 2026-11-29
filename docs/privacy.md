@@ -27,6 +27,11 @@ For each hook event:
 The target is part of a tool's input. If your commands, paths or search patterns
 are sensitive, treat the database as sensitive.
 
+When you run `install`, AgentPulse also records **this machine's host name**,
+operating system and architecture, and which hooks it added: the settings file's
+path, the binary, the events, the agent's version and when. `uninstall` removes
+the entry for that file. None of it leaves the machine.
+
 ## Session diffs
 
 The dashboard's "Show diff" runs `git` in the session's repository when you ask.
@@ -131,7 +136,7 @@ are reused over time, and `data vacuum` erases them at once.
 | Command | Removes |
 | --- | --- |
 | `agentpulse sessions delete <id>` | one session |
-| `agentpulse data clear` | everything recorded, the spool, the logs and `raw/`; settings, rules, prices and the key stay |
+| `agentpulse data clear` | everything recorded, the spool, the logs and `raw/`; settings, rules, prices, the key and the record of what is installed stay |
 | `agentpulse data vacuum` | what has already been deleted, from the database files |
 
 `sessions delete` and `data clear` also rebuild the database, so the deleted text

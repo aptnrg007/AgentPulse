@@ -66,6 +66,8 @@ printed URL, and every request must name a loopback host. The telemetry
 receiver takes no token but refuses browser requests. The dashboard loads nothing
 from elsewhere, which its content security policy enforces.
 
+`GET /api/workstation` returns this machine and the hooks `install` added.
+
 `GET /api/providers` says what each supported agent reports (`yes`, `partial` or
 `no`, with a note). It is the same declaration `agentpulse providers` prints:
 what an agent does not report is never filled in.

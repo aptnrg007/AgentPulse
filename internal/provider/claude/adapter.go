@@ -96,6 +96,15 @@ func (Adapter) Present() bool {
 	return err == nil && info.IsDir()
 }
 
+// AgentVersion runs claude --version.
+func (Adapter) AgentVersion(ctx context.Context) string {
+	output, err := InstalledVersion(ctx)
+	if err != nil {
+		return ""
+	}
+	return semver.FindString(output)
+}
+
 // Version reads the Claude Code version from the environment, if it is there.
 // Neither variable is documented for hooks.
 func (Adapter) Version(getenv func(string) string) string {

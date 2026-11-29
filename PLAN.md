@@ -277,7 +277,7 @@ Order from here: A1, A2, P3, A3, A4, then P4, P5, P6, P7.
 ## A1 — One-command install and inventory
 
 - [x] **A1.1** `agentpulse install` with no agent: find the supported agents on this machine, show the changes, add hooks to each, and say what is left to do (Codex needs approval in `/hooks`; Claude usage needs `serve`). `--dry-run`; `uninstall` likewise. `install <agent>` stays.
-- [ ] **A1.2** Record the workstation (host name, OS, architecture), agent versions, and which hooks were added, where and when. Shown by `status` and the API.
+- [x] **A1.2** Record the workstation (host name, OS, architecture), agent versions, and which hooks were added, where and when. Shown by `status` and the API.
 
 ## A2 — Store prompt text
 

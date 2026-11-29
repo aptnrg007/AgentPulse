@@ -21,6 +21,9 @@ type Provider interface {
 	Name() string
 	// Present reports whether the agent appears to be on this machine.
 	Present() bool
+	// AgentVersion asks the installed agent for its version, or is "". It may
+	// take a while: never call it from a hook.
+	AgentVersion(ctx context.Context) string
 
 	// Capabilities declares what this version of the agent reports, in the
 	// order of CapabilityNames. An empty version means the newest tested one.

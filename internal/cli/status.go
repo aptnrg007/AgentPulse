@@ -131,6 +131,11 @@ func statusCmd() *cobra.Command {
 				return err
 			}
 
+			inventory, err := inventoryRows(cmd.Context(), a.db)
+			if err != nil {
+				return err
+			}
+
 			path := filepath.Join(a.home, store.DBFile)
 			var size int64
 			for _, suffix := range []string{"", "-wal"} {
@@ -155,7 +160,7 @@ func statusCmd() *cobra.Command {
 				{"Events", strconv.Itoa(stats.Events)},
 				{"Last event", timestamp(stats.LastEvent)},
 				{"Spool", spool},
-			}, hookRows(regs)...))
+			}, append(hookRows(regs), inventory...)...))
 		},
 	}
 }

@@ -61,18 +61,6 @@ func applyChange(out io.Writer, path string, change settings.Change, dryRun bool
 	return err
 }
 
-// prepareDatabase creates or upgrades the database now: a hook has too little
-// time for it on a slow machine.
-func prepareDatabase(cmd *cobra.Command) {
-	a, err := openApp(cmd.Context())
-	if err == nil {
-		err = a.db.Close()
-	}
-	if err != nil {
-		fmt.Fprintln(cmd.ErrOrStderr(), "warning: the database is not ready:", err)
-	}
-}
-
 func installCmd() *cobra.Command {
 	var dryRun, noUsage bool
 	cmd := &cobra.Command{
@@ -104,7 +92,6 @@ func installCmd() *cobra.Command {
 			if dryRun, err := c.Flags().GetBool("dry-run"); err != nil || dryRun {
 				return err
 			}
-			prepareDatabase(c)
 			if withUsage && hasUsage {
 				_, err := fmt.Fprintln(c.OutOrStdout(), usage.UsageNote())
 				return err
@@ -122,6 +109,7 @@ func installAll(cmd *cobra.Command, dryRun, withUsage bool) error {
 	out := cmd.OutOrStdout()
 	var notes []string
 	var failures []error
+	var done []target
 	present := 0
 	for _, p := range registry.All() {
 		if !p.Present() {
@@ -131,11 +119,12 @@ func installAll(cmd *cobra.Command, dryRun, withUsage bool) error {
 			continue
 		}
 		present++
-		note, err := installOne(out, p, dryRun, withUsage)
+		path, note, err := installOne(out, p, dryRun, withUsage)
 		if err != nil {
 			failures = append(failures, fmt.Errorf("%s: %w", p.Name(), err))
 			continue
 		}
+		done = append(done, target{p, path})
 		if note != "" {
 			notes = append(notes, p.Name()+": "+note)
 		}
@@ -144,7 +133,7 @@ func installAll(cmd *cobra.Command, dryRun, withUsage bool) error {
 		return errors.New("no supported agent was found; to register one anyway, run: agentpulse install <agent>")
 	}
 	if !dryRun {
-		prepareDatabase(cmd)
+		remember(cmd, done)
 		for _, note := range notes {
 			if _, err := fmt.Fprintln(out, note); err != nil {
 				return err
@@ -154,14 +143,15 @@ func installAll(cmd *cobra.Command, dryRun, withUsage bool) error {
 	return errors.Join(failures...)
 }
 
-// installOne registers one agent and returns what the user still has to know.
-func installOne(out io.Writer, p provider.Provider, dryRun, withUsage bool) (string, error) {
+// installOne registers one agent. It returns the file it edited and what the
+// user still has to know.
+func installOne(out io.Writer, p provider.Provider, dryRun, withUsage bool) (path, note string, err error) {
 	if _, err := fmt.Fprintf(out, "%s:\n", p.Name()); err != nil {
-		return "", err
+		return "", "", err
 	}
-	path, err := p.SettingsFile(false)
+	path, err = p.SettingsFile(false)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	usage, hasUsage := p.(provider.UsageSetup)
 	withUsage = withUsage && hasUsage
@@ -172,20 +162,20 @@ func installOne(out io.Writer, p provider.Provider, dryRun, withUsage bool) (str
 		withUsage = false
 		if change, err = planInstall(p, path, provider.InstallOptions{}); err == nil {
 			if _, err := fmt.Fprintln(out, "usage not set up:", why); err != nil {
-				return "", err
+				return "", "", err
 			}
 		}
 	}
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	if err := applyChange(out, path, change, dryRun, "installed in", "already installed in"); err != nil {
-		return "", err
+		return "", "", err
 	}
 	if withUsage {
-		return usage.UsageNote(), nil
+		return path, usage.UsageNote(), nil
 	}
-	return "", nil
+	return path, "", nil
 }
 
 func uninstallCmd() *cobra.Command {
@@ -210,6 +200,7 @@ func uninstallCmd() *cobra.Command {
 func uninstallAll(cmd *cobra.Command, dryRun bool) error {
 	out := cmd.OutOrStdout()
 	var failures []error
+	var done []target
 	for _, p := range registry.All() {
 		path, err := p.SettingsFile(false)
 		var change settings.Change
@@ -226,6 +217,7 @@ func uninstallAll(cmd *cobra.Command, dryRun bool) error {
 			failures = append(failures, fmt.Errorf("%s: %w", p.Name(), err))
 			continue
 		}
+		done = append(done, target{p, path})
 		reg, err := findRegistration(p)
 		if err != nil {
 			return err
@@ -238,6 +230,9 @@ func uninstallAll(cmd *cobra.Command, dryRun bool) error {
 				}
 			}
 		}
+	}
+	if !dryRun {
+		remember(cmd, done)
 	}
 	return errors.Join(failures...)
 }
@@ -259,7 +254,13 @@ func providerCmd(p provider.Provider, short string, plan func(path string, proje
 			if err != nil {
 				return err
 			}
-			return applyChange(cmd.OutOrStdout(), path, change, dryRun, done, nothing)
+			if err := applyChange(cmd.OutOrStdout(), path, change, dryRun, done, nothing); err != nil {
+				return err
+			}
+			if !dryRun {
+				remember(cmd, []target{{p, path}})
+			}
+			return nil
 		},
 	}
 	cmd.Flags().BoolVar(&project, "project", false, "use the project's settings in this directory instead of the user settings")

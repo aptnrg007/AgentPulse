@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -149,10 +150,11 @@ func TestReadJSONAndEmpty(t *testing.T) {
 
 func TestStatusGolden(t *testing.T) {
 	home := reading(t)
-	size := regexp.MustCompile(`Size +[0-9.]+ KB`)
+	size := regexp.MustCompile(`(Size +)[0-9.]+ KB`)
 	normalize := func(out string) []byte {
 		out = strings.ReplaceAll(out, filepath.Dir(home), "$DIR")
-		return []byte(size.ReplaceAllString(out, "Size        N KB"))
+		out = strings.ReplaceAll(out, "("+runtime.GOOS+"/"+runtime.GOARCH+")", "($OS/$ARCH)")
+		return []byte(size.ReplaceAllString(out, "${1}N KB"))
 	}
 	golden.Assert(t, filepath.Join(testdata, "status_not_installed.golden"), normalize(execute(t, "status")))
 
@@ -165,8 +167,20 @@ func TestStatusGolden(t *testing.T) {
 	if err := store.AppendSpool(home, e); err != nil {
 		t.Fatal(err)
 	}
+	stubInventory(t)
 	execute(t, "install", "claude")
 	golden.Assert(t, filepath.Join(testdata, "status_replayed.golden"), normalize(execute(t, "status")))
+}
+
+// stubInventory keeps what install records the same on every machine, and away
+// from the real claude command.
+func stubInventory(t *testing.T) {
+	t.Helper()
+	oldHost, oldVersion, oldNow := hostName, claude.InstalledVersion, now
+	t.Cleanup(func() { hostName, claude.InstalledVersion, now = oldHost, oldVersion, oldNow })
+	hostName = func() (string, error) { return "testhost", nil }
+	claude.InstalledVersion = func(context.Context) (string, error) { return claude.TestedVersion + " (Claude Code)\n", nil }
+	now = func() time.Time { return seedStart.Add(24 * time.Hour) }
 }
 
 // healthy sets up a home in which every doctor check passes.
@@ -184,6 +198,10 @@ func healthy(t *testing.T) (userFile, projectFile, home string) {
 		t.Fatal(err)
 	}
 	executable = func() (string, error) { return binary, nil }
+	oldHost, oldInstalled := hostName, claude.InstalledVersion
+	t.Cleanup(func() { hostName, claude.InstalledVersion = oldHost, oldInstalled })
+	hostName = func() (string, error) { return "testhost", nil }
+	claude.InstalledVersion = func(context.Context) (string, error) { return claude.TestedVersion, nil }
 	execute(t, "install", "claude")
 
 	oldManaged, oldVersion := claude.ManagedSettings, claude.InstalledVersion

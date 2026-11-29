@@ -1,7 +1,9 @@
-Database    $DIR/agentpulse/agentpulse.db
-Size        N KB
-Sessions    3
-Events      21
-Last event  2026-11-28 10:00:00
-Spool       0 files waiting, 1 events replayed
-Hooks       15 of 15 events in $DIR/home/.claude/settings.json
+Database     $DIR/agentpulse/agentpulse.db
+Size         N KB
+Sessions     3
+Events       21
+Last event   2026-11-28 10:00:00
+Spool        0 files waiting, 1 events replayed
+Hooks        15 of 15 events in $DIR/home/.claude/settings.json
+Workstation  testhost ($OS/$ARCH)
+Installed    Claude Code 2.1.332: 15 events in $DIR/home/.claude/settings.json since 2026-11-29 09:00:00

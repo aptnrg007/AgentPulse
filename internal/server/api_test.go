@@ -366,7 +366,7 @@ func TestTypeScriptNamesEveryKey(t *testing.T) {
 		}
 	}
 	for _, v := range []any{overviewResponse{}, sessionsResponse{}, sessionResponse{}, eventsResponse{},
-		usageResponse{}, findingsResponse{}, diffResponse{}, searchResponse{}, errorResponse{}, providersResponse{}} {
+		usageResponse{}, findingsResponse{}, diffResponse{}, searchResponse{}, errorResponse{}, providersResponse{}, workstationResponse{}} {
 		walk(reflect.TypeOf(v))
 	}
 	// store.Session writes itself, so its keys are checked from its output.
@@ -393,5 +393,19 @@ func TestProvidersEndpoint(t *testing.T) {
 	if code := get("/api/providers", &got); code != 200 || len(got.Providers) == 0 ||
 		got.Providers[0].ID != "claude_code" || len(got.Providers[0].Capabilities) != len(provider.CapabilityNames) {
 		t.Errorf("%d: %+v", code, got)
+	}
+}
+
+func TestWorkstationEndpoint(t *testing.T) {
+	db, get, _ := apiServer(t)
+	var got workstationResponse
+	if code := get("/api/workstation", &got); code != 200 || got.Workstation != nil || len(got.Installations) != 0 {
+		t.Fatalf("empty: %d %+v", code, got)
+	}
+	if err := db.SaveWorkstation(context.Background(), store.Workstation{Hostname: "h", OS: "linux", Arch: "amd64"}); err != nil {
+		t.Fatal(err)
+	}
+	if code := get("/api/workstation", &got); code != 200 || got.Workstation == nil || got.Workstation.Hostname != "h" {
+		t.Errorf("%d %+v", code, got)
 	}
 }

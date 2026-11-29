@@ -221,3 +221,16 @@ export interface Capability {
 export interface ProvidersResponse {
   providers: { id: string; command: string; name: string; capabilities: Capability[] }[];
 }
+
+export interface WorkstationResponse {
+  workstation: { hostname: string; os: string; arch: string; updated_at: string } | null;
+  installations: {
+    provider: string;
+    settings_file: string;
+    binary: string;
+    events: string[];
+    agent_version?: string;
+    installed_at: string;
+    updated_at: string;
+  }[];
+}
