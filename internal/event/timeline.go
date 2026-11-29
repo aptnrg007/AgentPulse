@@ -70,6 +70,7 @@ func Timeline(events []Envelope) []Row {
 			r.Status = strings.TrimSpace(e.data("decision") + " " + e.data("decision_source"))
 		case PromptSubmitted:
 			r.Injected, _ = e.ProviderData["injected"].(bool)
+			r.Status = e.data("policy_action")
 			if e.Content != nil {
 				r.Detail = e.Content.Prompt
 			}

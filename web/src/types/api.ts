@@ -169,7 +169,7 @@ export interface Finding {
   tool?: string;
   evidence: string;
   status: "open" | "acknowledged" | "dismissed";
-  outcome?: "ran" | "failed" | "rejected" | "no result";
+  outcome?: "ran" | "failed" | "rejected" | "no result" | "blocked" | "warned";
 }
 
 export interface Findings {

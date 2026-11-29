@@ -27,6 +27,8 @@ type Adapter struct{}
 var (
 	_ provider.Provider   = Adapter{}
 	_ provider.UsageSetup = Adapter{}
+
+	_ provider.PromptEnforcer = Adapter{}
 )
 
 // These are replaced in tests.

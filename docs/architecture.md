@@ -31,7 +31,10 @@ Claude Code ──telemetry (OTLP/HTTP)──▶ serve :4318 ──▶ SQLite �
 5. `store.Ingest`: one transaction for the project, session, event and counters.
 6. If time remains, replay one spool file.
 
-It always exits 0 and writes nothing to stdout. It has `deadline_ms` in total and
+It always exits 0. It writes to stdout only to warn about or block a submitted
+prompt under `policy.toml`, deciding before it touches the database. A blocked
+prompt gets an ID of its own, since the next one may reuse the agent's prompt ID.
+Otherwise it writes nothing to stdout. It has `deadline_ms` in total and
 keeps part of that back: if the database has not accepted the event by then, the
 event goes to the spool.
 

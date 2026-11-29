@@ -22,5 +22,7 @@ func (Adapter) Capabilities(string) []provider.Capability {
 		yes(provider.Subagents, ""),
 		yes(provider.SessionEnd, ""),
 		{Name: provider.Compaction, Support: provider.Partial, Note: "documented, not yet observed"},
+		{Name: provider.PromptBlocking, Support: provider.Partial,
+			Note: "blocking and warning follow the documentation; not yet proven on an install"},
 	}
 }

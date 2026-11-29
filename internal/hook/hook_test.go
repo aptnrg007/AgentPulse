@@ -81,7 +81,9 @@ func replay(t *testing.T, home string) {
 	}
 }
 
-func run(payload string) { Run(context.Background(), claude.Adapter{}, strings.NewReader(payload)) }
+func run(payload string) {
+	Run(context.Background(), claude.Adapter{}, strings.NewReader(payload), io.Discard)
+}
 
 const stop = `{"session_id":"s1","hook_event_name":"Stop","prompt_id":"p1","cwd":"/w"}`
 
@@ -157,7 +159,7 @@ func TestRunGivesUpOnStalledStdin(t *testing.T) {
 	r, w := io.Pipe()
 	defer w.Close()
 	start := time.Now()
-	Run(context.Background(), claude.Adapter{}, r)
+	Run(context.Background(), claude.Adapter{}, r, io.Discard)
 	if elapsed := time.Since(start); elapsed > 500*time.Millisecond {
 		t.Errorf("took %v", elapsed)
 	}
@@ -173,7 +175,7 @@ func (panicking) Normalize(p []byte, _ time.Time) (event.Envelope, error) { pani
 
 func TestRunRecoversFromPanics(t *testing.T) {
 	home := newHome(t, "")
-	Run(context.Background(), panicking{}, strings.NewReader(`TOPSECRET`))
+	Run(context.Background(), panicking{}, strings.NewReader(`TOPSECRET`), io.Discard)
 	if log := logged(t, home); !strings.Contains(log, "panic: string") || strings.Contains(log, "TOPSECRET") {
 		t.Errorf("log = %s", log)
 	}

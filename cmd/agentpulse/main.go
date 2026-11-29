@@ -24,7 +24,7 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 			hook.Record(ctx, args[2], args[3:], stdin, stdout)
 		case len(args) > 1:
 			if p, ok := registry.ByCommand(args[1]); ok {
-				hook.Run(ctx, p, stdin)
+				hook.Run(ctx, p, stdin, stdout)
 			}
 		}
 		return 0

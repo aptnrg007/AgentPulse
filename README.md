@@ -2,7 +2,7 @@
 
 Local-first observability, analytics, and security monitoring for AI coding assistants. Track usage, execution activity, costs, and security risks. Claude Code is the first provider.
 
-**Status:** v0.1.0 is being prepared. Sessions, tool activity, token usage, cost estimates and security findings are recorded locally and readable from the command line and a dashboard. Findings are pattern matches, not protection: nothing is blocked. Used with Claude Code 2.1.332 on Linux (WSL2); on macOS only the automated tests have run so far.
+**Status:** v0.1.0 is being prepared. Sessions, tool activity, token usage, cost estimates and security findings are recorded locally and readable from the command line and a dashboard. Findings are pattern matches, not protection. Nothing is blocked unless you turn on the [prompt policy](docs/security.md#the-prompt-policy). Used with Claude Code 2.1.332 on Linux (WSL2); on macOS only the automated tests have run so far.
 
 [Install](docs/install.md) · [Privacy](docs/privacy.md) · [Security](docs/security.md) · [Architecture](docs/architecture.md) · [Examples](examples/)
 
@@ -58,6 +58,7 @@ Usage arrives only while `serve` is running, from sessions started after the ins
 | `events list [--session] [--kind] [--since] [--limit] [--json]` | Raw events |
 | `status` | Store anything waiting in the spool and summarize |
 | `doctor` | Check that recording works, with a fix for each problem |
+| `policy show`, `policy set prompts skip\|warn\|block` | What happens to a prompt containing a secret (default: `skip`) |
 | `security scan` | Run the rules over what is recorded (stored commands and paths only) |
 | `security findings list [--status] [--severity] [--session] [--since]` | Findings, most severe first |
 | `security findings ack\|dismiss\|reopen <id>` | Triage a finding |

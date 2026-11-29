@@ -25,12 +25,13 @@ const (
 	Subagents           = "subagents"
 	SessionEnd          = "session_end"
 	Compaction          = "compaction"
+	PromptBlocking      = "prompt_blocking"
 )
 
 // CapabilityNames lists them in the order they are shown.
 var CapabilityNames = []string{
 	Prompts, ToolEvents, ToolOutput, FileOperations, PermissionRequests, PermissionDecisions,
-	ModelEvents, TokenUsage, ReportedCost, Subagents, SessionEnd, Compaction,
+	ModelEvents, TokenUsage, ReportedCost, Subagents, SessionEnd, Compaction, PromptBlocking,
 }
 
 // Capability is one thing an agent does or does not report.

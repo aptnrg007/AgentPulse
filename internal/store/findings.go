@@ -33,7 +33,8 @@ type Finding struct {
 	Evidence  string    `json:"evidence"`
 	Status    string    `json:"status"`
 	// Outcome is what became of the tool call: ran, failed, rejected or "no
-	// result". A finding is raised when a call is attempted. Empty for prompts.
+	// result". A finding is raised when a call is attempted. For a prompt it is
+	// what the policy did: blocked, warned or empty.
 	Outcome string `json:"outcome,omitempty"`
 }
 
@@ -102,6 +103,7 @@ type FindingFilter struct {
 const findingColumns = `SELECT id, session_id, event_id, ts, rule_id, category, severity, source,
 	tool_name, evidence, status,
 	(SELECT CASE
+			WHEN e.kind = 'prompt.submitted' THEN json_extract(e.body, '$.provider_data.policy_action')
 			WHEN e.tool_use_id IS NULL THEN NULL
 			WHEN EXISTS (SELECT 1 FROM events o WHERE o.tool_use_id = e.tool_use_id AND o.session_id = e.session_id
 				AND (o.kind = 'permission.denied' OR o.kind = 'permission.decided'

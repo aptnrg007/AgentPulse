@@ -1,6 +1,7 @@
 // Package hook implements `agentpulse hook`, which a coding agent runs for
-// every event. Nothing here may fail loudly: no stdout, no non-zero exit, no
-// panic, and no waiting past the deadline.
+// every event. Nothing here may fail loudly: no non-zero exit, no panic, and no
+// waiting past the deadline. It writes to stdout only to warn about or block a
+// prompt, under a policy the user turned on.
 package hook
 
 import (
@@ -39,7 +40,7 @@ const (
 var errForeign = errors.New("payload is from another agent")
 
 // Run handles one hook invocation. Failures are logged, never returned.
-func Run(ctx context.Context, p provider.Provider, stdin io.Reader) {
+func Run(ctx context.Context, p provider.Provider, stdin io.Reader, stdout io.Writer) {
 	start := time.Now()
 	logger := slog.New(slog.DiscardHandler)
 	defer func() {
@@ -67,7 +68,18 @@ func Run(ctx context.Context, p provider.Provider, stdin io.Reader) {
 	work, cancel := context.WithDeadline(ctx, deadline.Add(-reserve))
 	defer cancel()
 
-	h := &handler{home: home, cfg: cfg, log: logger, deadline: deadline, provider: p}
+	h := &handler{home: home, cfg: cfg, log: logger, deadline: deadline, provider: p,
+		reply: make(chan []byte, 1)}
+	// Whatever else happens, a reply that was decided is sent.
+	defer func() {
+		select {
+		case out := <-h.reply:
+			if _, err := stdout.Write(out); err != nil {
+				logger.Error("reply not written", "error", err.Error())
+			}
+		default:
+		}
+	}()
 	ready := make(chan event.Envelope, 1) // the event, once safe to write
 	done := make(chan error, 1)
 	go func() {
@@ -121,6 +133,7 @@ type handler struct {
 	deadline time.Time
 	stored   atomic.Bool // the current event is in the database
 	provider provider.Provider
+	reply    chan []byte // what to print to the agent, if anything
 }
 
 func (h *handler) process(ctx context.Context, stdin io.Reader, ready chan<- event.Envelope) error {
@@ -223,6 +236,15 @@ func (h *handler) read(stdin io.Reader) (event.Envelope, error) {
 	if head != nil {
 		e.ProviderData["truncated"] = true
 		e.Output = head // scanned for secrets, then discarded
+	}
+	// Decided on the text as typed, before anything slower.
+	if out := h.enforce(&e, head); out != nil {
+		h.reply <- out
+		// A blocked prompt's ID may be given to the next one, which must not
+		// then count as a repeat of this.
+		if e.ProviderData["policy_action"] == "blocked" {
+			e.ID = event.TimeID(e.Time, payload)
+		}
 	}
 	// The rules look at the input as it was; what they keep is redacted.
 	input := security.Capture(e)

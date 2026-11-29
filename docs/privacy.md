@@ -130,6 +130,7 @@ if capture was on. What happens to that file is up to you.
 | `spool/rejected.log` | spool lines that could not be stored |
 | `logs/hook.log` | problems the hook met: no payloads, but errors can include IDs and paths |
 | `config.toml` | your settings |
+| `policy.toml` | the prompt policy, if you set one |
 
 `install` also writes backups of your Claude settings file next to it. They
 contain whatever the file contained.

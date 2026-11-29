@@ -323,3 +323,11 @@ the simulated full disk test is skipped on macOS.
 `GROK_HOOK_EVENT` is set or the payload has `hookEventName`. P0 must confirm both
 on a real Grok session. v0.1.0 has no such check, so with it installed Grok
 sessions may appear as Claude Code's.
+
+## Prompt policy replies
+
+**Documented, not yet observed.** For `UserPromptSubmit` the hook prints
+`{"decision":"block","reason":…,"hookSpecificOutput":{"hookEventName":"UserPromptSubmit","suppressOriginalPrompt":true}}`
+or `{"systemMessage":…}`. Still to prove: that a block stops the model request,
+that the warning is shown to the user, what the transcript and history keep, and
+whether the next prompt gets a new `prompt_id`.

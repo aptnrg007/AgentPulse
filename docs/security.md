@@ -3,11 +3,31 @@
 What it protects, what it does not, and what it assumes. For what is stored, see
 [privacy.md](privacy.md).
 
-## It observes; it does not protect
+## It observes; it is not protection
 
-AgentPulse never blocks or changes what Claude Code does. Findings are pattern
-matches made as events arrive: they can be wrong in both directions, and a command
-written to avoid them will avoid them.
+By default AgentPulse never blocks or changes what Claude Code does. Findings are
+pattern matches made as events arrive: they can be wrong in both directions, and a
+command written to avoid them will avoid them.
+
+## The prompt policy
+
+`agentpulse policy set prompts warn|block` makes the hook warn about, or reject, a
+submitted prompt in which a secret detector matches. It is a safety net against
+accidents, **not a security control**:
+
+- it acts after you press Enter, before the model processes the prompt
+- a secret no pattern recognises goes through
+- if AgentPulse fails, is missing or runs out of time, the prompt goes through
+- anyone who can edit your settings can remove the hooks or the policy
+- **a blocked prompt is not kept off your disk.** AgentPulse stores it redacted
+  (unless prompt capture is off). Claude Code's documentation says its own
+  transcript and prompt history can still contain it as typed
+- tool calls are never blocked
+- only Claude Code can be blocked so far. Grok Build running Claude's hooks is
+  ignored, so nothing of it is blocked either
+
+It has been built from Claude Code's documentation and **not yet proven on a real
+install**.
 
 ## Redaction
 

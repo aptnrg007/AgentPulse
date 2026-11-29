@@ -2,7 +2,7 @@
 ✓ hook events: all 15 registered
 ✓ hooks enabled: disableAllHooks is not set
 ✓ managed settings: hooks are not restricted
-✓ capabilities: not reported: model events; partly reported: permission decisions, compaction (see: agentpulse providers)
+✓ capabilities: not reported: model events; partly reported: permission decisions, compaction, prompt blocking (see: agentpulse providers)
 ✓ database: quick_check passed, 20 events
 ✓ last event: 2026-11-28 09:02:00
 ✓ spool: empty

@@ -288,8 +288,8 @@ Order from here: A1, A2, P3, A3, A4, then P4, P5, P6, P7.
 
 ## A3 — Prompt policy
 
-- [ ] **A3.1** Mode `skip` (default), `warn` or `block`, applied when a secret is detected in a submitted prompt. `agentpulse policy show` and `policy set prompts <mode>`, kept in AgentPulse's own `policy.toml`.
-- [ ] **A3.2** The hook replies per agent: Claude Code and Codex. The reply never quotes the secret. The finding records what was done. Decided in the hook, without the database.
+- [x] **A3.1** Mode `skip` (default), `warn` or `block`, applied when a secret is detected in a submitted prompt. `agentpulse policy show` and `policy set prompts <mode>`, kept in AgentPulse's own `policy.toml`.
+- [x] **A3.2** The hook replies per agent: Claude Code; Codex after P3. The reply never quotes the secret. The finding records what was done. Decided in the hook, without the database.
 - [ ] **A3.3** Prove each on a real install before offering it: what a blocked prompt leaves in the transcript, history and context, and where a warning appears. A capability says which agents can block; others stay observe-only.
 - Fails open: if AgentPulse errs or runs out of time, the prompt goes through. The whole prompt must be scanned in `block` mode, not only the first bytes.
 - Not a guarantee: patterns miss things, and the user can remove the hooks. Blocking happens after Enter, before the model processes the prompt.

@@ -180,7 +180,8 @@ func updateSession(ctx context.Context, tx *sql.Tx, e event.Envelope, projectID 
 	if inserted {
 		switch e.Kind {
 		case event.PromptSubmitted:
-			if injected, _ := e.ProviderData["injected"].(bool); !injected {
+			// A blocked prompt never reached the agent.
+			if injected, _ := e.ProviderData["injected"].(bool); !injected && dataString(e, "policy_action") != "blocked" {
 				prompts = 1
 			}
 		case event.ToolStarted:

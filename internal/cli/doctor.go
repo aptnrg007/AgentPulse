@@ -13,6 +13,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/aptnrg007/AgentPulse/internal/config"
+	"github.com/aptnrg007/AgentPulse/internal/policy"
 	"github.com/aptnrg007/AgentPulse/internal/provider"
 	"github.com/aptnrg007/AgentPulse/internal/store"
 )
@@ -76,6 +77,12 @@ func diagnose(ctx context.Context) ([]finding, error) {
 	var out []finding
 	if _, err := config.Load(home); err != nil {
 		out = append(out, bad(failed, "correct or remove "+config.Path(home), "config: %v", err))
+	}
+	// A broken policy lets everything through without a word: say so here.
+	if p, err := policy.Load(home); err != nil {
+		out = append(out, bad(failed, "run: agentpulse policy set prompts <skip|warn|block>", "prompt policy: %v", err))
+	} else if p.Prompts != policy.Skip {
+		out = append(out, ok("prompt policy: %s", p.Prompts))
 	}
 	regs, err := registrations()
 	if err != nil {

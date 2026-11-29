@@ -72,6 +72,13 @@ type UsageSetup interface {
 	UsageNote() string
 }
 
+// PromptEnforcer is a Provider that can warn about or reject a submitted
+// prompt through its hook's output.
+type PromptEnforcer interface {
+	// PromptReply is what to print. message must quote nothing from the prompt.
+	PromptReply(block bool, message string) []byte
+}
+
 // Level is how a check turned out.
 type Level int
 

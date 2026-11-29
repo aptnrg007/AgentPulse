@@ -15,6 +15,8 @@ const categories = {
 function outcomeMeaning(outcome: Finding["outcome"]): string | undefined {
   switch (outcome) {
     case "ran": return "The tool call completed";
+    case "blocked": return "The prompt was rejected by your policy: the model did not receive it";
+    case "warned": return "The prompt was sent, with a warning";
     case "failed": return "The tool call ran and reported an error";
     case "rejected": return "The tool call was refused: it did not run";
     case "no result": return "No result was recorded: it may have been refused, or still be running";
