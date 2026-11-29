@@ -18,7 +18,9 @@ import (
 
 	"github.com/aptnrg007/AgentPulse/internal/event"
 	"github.com/aptnrg007/AgentPulse/internal/privacy"
+	"github.com/aptnrg007/AgentPulse/internal/provider"
 	"github.com/aptnrg007/AgentPulse/internal/provider/claude"
+	"github.com/aptnrg007/AgentPulse/internal/provider/codex"
 	"github.com/aptnrg007/AgentPulse/internal/store"
 	"github.com/aptnrg007/AgentPulse/internal/usage"
 )
@@ -365,13 +367,13 @@ func TestTypeScriptNamesEveryKey(t *testing.T) {
 		}
 	}
 	for _, v := range []any{overviewResponse{}, sessionsResponse{}, sessionResponse{}, eventsResponse{},
-		usageResponse{}, findingsResponse{}, diffResponse{}, searchResponse{}, errorResponse{}} {
+		usageResponse{}, findingsResponse{}, diffResponse{}, searchResponse{}, errorResponse{}, providersResponse{}, workstationResponse{}, settingsResponse{}, agentsResponse{}} {
 		walk(reflect.TypeOf(v))
 	}
 	// store.Session writes itself, so its keys are checked from its output.
 	data, err := json.Marshal(store.Session{StartedAt: seedTime, EndedAt: seedTime, ProjectName: "p", ProjectRoot: "/p",
 		GitRoot: "/p", GitHeadStart: "a", GitHeadEnd: "b",
-		EndReason: "r", Model: "m", Cwd: "/", TranscriptPath: "/t"})
+		EndReason: "r", Model: "claude-m", Cwd: "/", TranscriptPath: "/t"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -382,6 +384,86 @@ func TestTypeScriptNamesEveryKey(t *testing.T) {
 	for name := range keys {
 		if !regexp.MustCompile(`\b` + name + `\??:`).Match(source) {
 			t.Errorf("session key %q is not in api.ts", name)
+		}
+	}
+}
+
+func TestProvidersEndpoint(t *testing.T) {
+	_, get, _ := apiServer(t)
+	var got providersResponse
+	if code := get("/api/providers", &got); code != 200 || len(got.Providers) == 0 ||
+		got.Providers[0].ID != "claude_code" || len(got.Providers[0].Capabilities) != len(provider.CapabilityNames) {
+		t.Errorf("%d: %+v", code, got)
+	}
+}
+
+func TestWorkstationEndpoint(t *testing.T) {
+	db, get, _ := apiServer(t)
+	var got workstationResponse
+	if code := get("/api/workstation", &got); code != 200 || got.Workstation != nil || len(got.Installations) != 0 {
+		t.Fatalf("empty: %d %+v", code, got)
+	}
+	if err := db.SaveWorkstation(context.Background(), store.Workstation{Hostname: "h", OS: "linux", Arch: "amd64"}); err != nil {
+		t.Fatal(err)
+	}
+	if code := get("/api/workstation", &got); code != 200 || got.Workstation == nil || got.Workstation.Hostname != "h" {
+		t.Errorf("%d %+v", code, got)
+	}
+}
+
+// Two agents side by side: filtered, compared, and never given each other's
+// numbers.
+func TestSeveralAgents(t *testing.T) {
+	db, get, _ := apiServer(t)
+	reasoning := int64(0)
+	if err := db.IngestAPIRequests(context.Background(), []usage.APIRequest{{
+		RequestID: "r", SessionID: "codex:zzz", Time: seedTime.Add(-time.Minute), Model: "gpt-6-luna",
+		InputTokens: 1_000_000, Source: "hook", ReasoningTokens: &reasoning,
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	e, err := codex.Normalize([]byte(`{"session_id":"zzz","hook_event_name":"SessionStart","model":"gpt-6-luna"}`), seedTime.Add(-time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	privacy.Apply(&e, privacy.Policy{})
+	if err := db.Ingest(context.Background(), e); err != nil {
+		t.Fatal(err)
+	}
+
+	var all, claudeOnly, codexOnly usageResponse
+	get("/api/usage?days=0", &all)
+	get("/api/usage?days=0&provider=claude_code", &claudeOnly)
+	get("/api/usage?days=0&provider=codex", &codexOnly)
+	// Claude reported 0.5; Codex reports nothing, so its tokens are priced.
+	if c := codexOnly.Report.Total; c.Requests != 1 || c.ReportedUSD != 0 || c.Unreported != 1 || c.EstimateUSD != 0.20 { // over 272K input tokens: the long-prompt rate
+		t.Errorf("codex = %+v", c)
+	}
+	if c := claudeOnly.Report.Total; c.Requests != 1 || c.EstimateUSD != 0.5 || c.ReportedUSD != 0.5 {
+		t.Errorf("claude = %+v", c)
+	}
+	if c := all.Report; c.Total.EstimateUSD != 0.7 || len(c.ByProvider) != 2 || c.ByModel[1].Provider != "codex" {
+		t.Errorf("all = %+v", c)
+	}
+
+	var sessions sessionsResponse
+	if get("/api/sessions?provider=codex", &sessions); len(sessions.Sessions) != 1 || sessions.Sessions[0].Provider != "codex" {
+		t.Errorf("sessions = %+v", sessions.Sessions)
+	}
+	var overview overviewResponse
+	if get("/api/overview?days=0&provider=codex", &overview); overview.Activity.Sessions != 1 || overview.Usage.Requests != 1 {
+		t.Errorf("overview = %+v", overview)
+	}
+	var agents agentsResponse
+	if code := get("/api/agents?days=0", &agents); code != 200 || len(agents.Agents) != 2 {
+		t.Fatalf("%d %+v", code, agents)
+	}
+	if a := agents.Agents[1]; a.Info.ID != "codex" || a.Activity.Sessions != 1 || a.Usage.Requests != 1 || a.Findings != 0 {
+		t.Errorf("codex = %+v", a)
+	}
+	for _, path := range []string{"/api/usage?provider=nope", "/api/sessions?provider=claude", "/api/overview?provider=x"} {
+		if code := get(path, nil); code != 400 {
+			t.Errorf("%s: %d", path, code)
 		}
 	}
 }

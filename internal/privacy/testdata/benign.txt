@@ -80,3 +80,17 @@ OLD_PWD=/home/user
 MYSQL_PWD=$DB_PWD
 export SKIP_PASS=true
 first_pass = optimize
+conn = connect(user=user, password=password)
+client.login(password=db_password)
+auth(password=userPassword)
+def login(password: str) -> None:
+<input type="password" name="password">
+{"password": "required"}
+password: "Enter your password"
+export PGPASSWORD=$DB_PASSWORD
+echo hello | sudo tee /etc/motd
+echo "$TOKEN" | docker login -u me --password-stdin
+cat secret.txt | sudo -S true
+echo done | grep -S x
+passwd=/etc/passwd
+if password == None:

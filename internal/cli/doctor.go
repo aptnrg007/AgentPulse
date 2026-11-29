@@ -2,69 +2,39 @@ package cli
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"regexp"
-	"runtime"
-	"slices"
-	"strconv"
 	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
 
 	"github.com/aptnrg007/AgentPulse/internal/config"
-	"github.com/aptnrg007/AgentPulse/internal/provider/claude"
+	"github.com/aptnrg007/AgentPulse/internal/policy"
+	"github.com/aptnrg007/AgentPulse/internal/provider"
 	"github.com/aptnrg007/AgentPulse/internal/store"
 )
 
 // staleAfter is how old the latest event may be before doctor remarks on it.
 const staleAfter = 7 * 24 * time.Hour
 
-// These are replaced in tests.
-var (
-	managedSettings = func() string {
-		if runtime.GOOS == "darwin" {
-			return "/Library/Application Support/ClaudeCode/managed-settings.json"
-		}
-		return "/etc/claude-code/managed-settings.json"
-	}
-	claudeVersion = func(ctx context.Context) (string, error) {
-		ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
-		defer cancel()
-		out, err := exec.CommandContext(ctx, "claude", "--version").Output()
-		if err != nil {
-			return "", fmt.Errorf("run claude --version: %w", err)
-		}
-		return string(out), nil
-	}
-)
-
-type level int
+type finding = provider.Check
 
 const (
-	pass level = iota
-	warn
-	failed
+	pass   = provider.Pass
+	warn   = provider.Warn
+	failed = provider.Fail
 )
 
-type finding struct {
-	level  level
-	text   string
-	remedy string
-}
-
 func ok(format string, args ...any) finding {
-	return finding{level: pass, text: fmt.Sprintf(format, args...)}
+	return finding{Level: pass, Text: fmt.Sprintf(format, args...)}
 }
 
-func bad(l level, remedy, format string, args ...any) finding {
-	return finding{level: l, text: fmt.Sprintf(format, args...), remedy: remedy}
+func bad(l provider.Level, remedy, format string, args ...any) finding {
+	return finding{Level: l, Text: fmt.Sprintf(format, args...), Remedy: remedy}
 }
 
 func doctorCmd() *cobra.Command {
@@ -80,11 +50,11 @@ func doctorCmd() *cobra.Command {
 			failures := 0
 			var b strings.Builder
 			for _, f := range findings {
-				fmt.Fprintf(&b, "%s %s\n", [...]string{"✓", "!", "✗"}[f.level], printable(f.text, 0))
-				if f.remedy != "" {
-					fmt.Fprintf(&b, "    fix: %s\n", printable(f.remedy, 0))
+				fmt.Fprintf(&b, "%s %s\n", [...]string{"✓", "!", "✗"}[f.Level], printable(f.Text, 0))
+				if f.Remedy != "" {
+					fmt.Fprintf(&b, "    fix: %s\n", printable(f.Remedy, 0))
 				}
-				if f.level == failed {
+				if f.Level == failed {
 					failures++
 				}
 			}
@@ -108,32 +78,45 @@ func diagnose(ctx context.Context) ([]finding, error) {
 	if _, err := config.Load(home); err != nil {
 		out = append(out, bad(failed, "correct or remove "+config.Path(home), "config: %v", err))
 	}
-	hooks, err := checkHooks()
+	// A broken policy lets everything through without a word: say so here.
+	if p, err := policy.Load(home); err != nil {
+		out = append(out, bad(failed, "run: agentpulse policy set prompts <skip|warn|block>", "prompt policy: %v", err))
+	} else if p.Prompts != policy.Skip || p.Notices {
+		out = append(out, ok("policy: prompts %s, notices %t", p.Prompts, p.Notices))
+	}
+	regs, err := registrations()
 	if err != nil {
 		return nil, err
 	}
-	out = append(out, hooks...)
-	disabled, err := checkDisabled()
-	if err != nil {
-		return nil, err
+	for _, reg := range regs {
+		hooks, err := checkHooks(reg)
+		if err != nil {
+			return nil, err
+		}
+		hooks = append(hooks, reg.provider.Diagnose(ctx)...)
+		hooks = append(hooks, capabilityCheck(reg.provider))
+		// With several agents, each line says which it is about.
+		if len(regs) > 1 {
+			for i := range hooks {
+				hooks[i].Text = reg.provider.Name() + ": " + hooks[i].Text
+			}
+		}
+		out = append(out, hooks...)
 	}
-	out = append(out, disabled...)
-	out = append(out, checkDatabase(ctx, home)...)
+	out = append(out, checkDatabase(ctx, home, regs[0].provider.Name())...)
 	spool, err := checkSpool(home)
 	if err != nil {
 		return nil, err
 	}
 	out = append(out, spool...)
-	return append(out, checkVersion(ctx)), nil
+	for _, reg := range regs {
+		out = append(out, reg.provider.CheckVersion(ctx))
+	}
+	return out, nil
 }
 
-const reinstall = "run: agentpulse install claude"
-
-func checkHooks() ([]finding, error) {
-	reg, err := findRegistration()
-	if err != nil {
-		return nil, err
-	}
+func checkHooks(reg registration) ([]finding, error) {
+	reinstall := "run: agentpulse install " + reg.provider.Command()
 	var out []finding
 	for _, p := range reg.problems {
 		out = append(out, bad(failed, "correct the JSON in that file", "settings: %v", p))
@@ -163,62 +146,17 @@ func checkHooks() ([]finding, error) {
 
 	if missing := reg.missing(); len(missing) > 0 {
 		out = append(out, bad(failed, reinstall, "hook events: %d of %d not registered: %s",
-			len(missing), len(claude.HookEvents), strings.Join(missing, ", ")))
+			len(missing), len(reg.provider.Events()), strings.Join(missing, ", ")))
 	} else {
-		out = append(out, ok("hook events: all %d registered", len(claude.HookEvents)))
+		out = append(out, ok("hook events: all %d registered", len(reg.provider.Events())))
 	}
 	return out, nil
 }
 
-// settingTrue reports whether a top-level boolean setting is on.
-func settingTrue(path, key string) (bool, error) {
-	data, err := os.ReadFile(path)
-	if errors.Is(err, fs.ErrNotExist) {
-		return false, nil
-	}
-	if err != nil {
-		return false, fmt.Errorf("read %s: %w", path, err)
-	}
-	var settings map[string]json.RawMessage // read only, never written back
-	if err := json.Unmarshal(data, &settings); err != nil {
-		return false, fmt.Errorf("parse %s: %w", path, err)
-	}
-	return string(settings[key]) == "true", nil
-}
-
-func checkDisabled() ([]finding, error) {
-	files, err := settingsFiles()
-	if err != nil {
-		return nil, err
-	}
-	var out []finding
-	for _, file := range append(files, managedSettings()) {
-		// An unreadable file is reported by the hooks check, or is not ours.
-		if on, err := settingTrue(file, "disableAllHooks"); err == nil && on {
-			out = append(out, bad(failed, "remove disableAllHooks from "+file, "hooks enabled: disableAllHooks is true in %s", file))
-		}
-	}
-	if len(out) == 0 {
-		out = append(out, ok("hooks enabled: disableAllHooks is not set"))
-	}
-
-	managed := managedSettings()
-	switch on, err := settingTrue(managed, "allowManagedHooksOnly"); {
-	case err != nil:
-		out = append(out, bad(warn, "ask your administrator", "managed settings: %v", err))
-	case on:
-		out = append(out, bad(warn, "ask your administrator to allow these hooks",
-			"managed settings: allowManagedHooksOnly in %s may block these hooks", managed))
-	default:
-		out = append(out, ok("managed settings: hooks are not restricted"))
-	}
-	return out, nil
-}
-
-func checkDatabase(ctx context.Context, home string) []finding {
+func checkDatabase(ctx context.Context, home, agent string) []finding {
 	path := filepath.Join(home, store.DBFile)
 	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
-		return []finding{bad(warn, "use Claude Code with the hooks installed", "database: nothing recorded yet")}
+		return []finding{bad(warn, "use "+agent+" with the hooks installed", "database: nothing recorded yet")}
 	}
 	restore := "check the permissions of " + path + ", or move it aside to start afresh"
 	db, err := store.Open(ctx, path)
@@ -236,9 +174,9 @@ func checkDatabase(ctx context.Context, home string) []finding {
 	out := []finding{ok("database: quick_check passed, %d events", stats.Events)}
 	switch age := now().Sub(stats.LastEvent); {
 	case stats.Events == 0:
-		out = append(out, bad(warn, "use Claude Code with the hooks installed", "last event: none yet"))
+		out = append(out, bad(warn, "use "+agent+" with the hooks installed", "last event: none yet"))
 	case age > staleAfter:
-		out = append(out, bad(warn, "start a Claude Code session and check again",
+		out = append(out, bad(warn, "start a "+agent+" session and check again",
 			"last event: %d days ago", int(age.Hours()/24)))
 	default:
 		out = append(out, ok("last event: %s", timestamp(stats.LastEvent)))
@@ -263,28 +201,4 @@ func checkSpool(home string) ([]finding, error) {
 			"spool: some lines could not be stored, kept in %s", store.RejectedPath(home)))
 	}
 	return out, nil
-}
-
-var semver = regexp.MustCompile(`\d+\.\d+\.\d+`)
-
-func versionParts(v string) []int {
-	var parts []int
-	for _, s := range strings.Split(v, ".") {
-		n, _ := strconv.Atoi(s) // semver matched digits
-		parts = append(parts, n)
-	}
-	return parts
-}
-
-func checkVersion(ctx context.Context) finding {
-	output, err := claudeVersion(ctx)
-	v := semver.FindString(output)
-	switch {
-	case err != nil || v == "":
-		return bad(warn, "install Claude Code, or add it to PATH", "claude version: could not be read")
-	case slices.Compare(versionParts(v), versionParts(claude.TestedVersion)) > 0:
-		return bad(warn, "check for an AgentPulse update",
-			"claude version: %s is newer than the tested %s", v, claude.TestedVersion)
-	}
-	return ok("claude version: %s (tested up to %s)", v, claude.TestedVersion)
 }

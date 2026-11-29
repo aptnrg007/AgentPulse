@@ -12,6 +12,7 @@ export interface Session {
   end_reason?: string;
   status: "active" | "ended" | "abandoned";
   model?: string;
+  model_vendor?: string;
   cwd?: string;
   transcript_path?: string;
   git_root?: string;
@@ -30,11 +31,22 @@ export interface Envelope {
   session_id: string;
   project: { id: string; root: string } | null;
   kind: string;
+  event_name?: string;
+  model?: { vendor?: string; name: string };
+  usage?: {
+    input?: number;
+    output?: number;
+    cache_read?: number;
+    cache_write?: number;
+    reasoning?: number;
+    total?: number;
+  };
   correlation: {
     prompt_id: string | null;
     tool_use_id: string | null;
     agent_id: string | null;
     agent_type: string | null;
+    request_id?: string;
   };
   tool: { name: string; category: string; target: string | null; mcp_server: string | null } | null;
   outcome: { status: "ok" | "error"; duration_ms: number | null; error: string | null } | null;
@@ -73,16 +85,20 @@ export interface Totals {
   cache_write_tokens: number;
   reported_estimate_usd: number;
   table_estimate_usd: number;
+  estimate_usd: number;
+  requests_without_estimate: number;
   requests_without_reported_estimate: number;
   requests_without_table_price: number;
 }
 
 export interface Group extends Totals {
+  provider?: string;
   key: string;
   label?: string;
 }
 
 export interface Report {
+  by_provider: Group[];
   total: Totals;
   by_day: Group[];
   by_week: Group[];
@@ -157,7 +173,7 @@ export interface Finding {
   tool?: string;
   evidence: string;
   status: "open" | "acknowledged" | "dismissed";
-  outcome?: "ran" | "failed" | "rejected" | "no result";
+  outcome?: "ran" | "failed" | "rejected" | "no result" | "blocked" | "warned";
 }
 
 export interface Findings {
@@ -198,4 +214,49 @@ export interface Search {
 
 export interface ApiError {
   error: string;
+}
+
+export interface Capability {
+  name: string;
+  support: "yes" | "partial" | "no";
+  note?: string;
+}
+
+export interface ProvidersResponse {
+  providers: { id: string; command: string; name: string; capabilities: Capability[] }[];
+}
+
+export interface WorkstationResponse {
+  workstation: { hostname: string; os: string; arch: string; updated_at: string } | null;
+  installations: {
+    provider: string;
+    settings_file: string;
+    binary: string;
+    events: string[];
+    agent_version?: string;
+    installed_at: string;
+    updated_at: string;
+  }[];
+}
+
+export type PromptPolicy = "skip" | "warn" | "block";
+
+export interface SettingsResponse {
+  capture_prompts: boolean;
+  prompt_policy: PromptPolicy;
+  notices: boolean;
+  policy_agents: string[];
+  warning?: string;
+}
+
+export interface AgentSummary {
+  info: ProvidersResponse["providers"][number];
+  activity: Overview["activity"];
+  usage: Totals;
+  findings: number;
+}
+
+export interface AgentsResponse {
+  days: number;
+  agents: AgentSummary[];
 }

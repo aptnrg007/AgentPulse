@@ -38,6 +38,14 @@ func Apply(e *event.Envelope, p Policy) {
 		return replace(s, hits)
 	}
 
+	// Short names, but from the payload like the rest.
+	e.EventName = keep(e.EventName)
+	if e.Model != nil {
+		m := *e.Model
+		m.Name = keep(m.Name)
+		e.Model = &m
+	}
+
 	// The input holds everything the target was taken from, so hits are
 	// counted from it and only from the target when there is no input.
 	hasInput := e.Content != nil && len(e.Content.ToolInput) > 0
@@ -57,15 +65,22 @@ func Apply(e *event.Envelope, p Policy) {
 	if c := e.Content; c != nil {
 		switch {
 		case c.Prompt != "" && p.Prompts:
-			count(Scan(c.Prompt))
-			kept.Prompt = keep(c.Prompt)
+			// Redacted whole and then cut, so that no part of a secret is
+			// left by the cut.
+			hits := Scan(c.Prompt)
+			count(hits)
+			redactions += len(hits)
+			kept.Prompt = replace(c.Prompt, hits)
+			if len(kept.Prompt) > MaxPromptBytes {
+				kept.Prompt = truncate(kept.Prompt, MaxPromptBytes) + truncatedMark
+			}
 		case c.Prompt != "":
 			count(Scan(truncate(c.Prompt, p.ScanBytes)))
 		}
 		switch {
 		case hasInput && p.ToolInputs:
 			count(Scan(unescape(c.ToolInput, len(c.ToolInput))))
-			input, n := redactJSON(c.ToolInput)
+			input, n := RedactJSON(c.ToolInput)
 			kept.ToolInput = input
 			redactions += n
 		case hasInput:
@@ -87,6 +102,11 @@ func Apply(e *event.Envelope, p Policy) {
 	slices.SortFunc(hits, func(a, b event.DetectorHit) int { return strings.Compare(a.Rule, b.Rule) })
 	e.Privacy = event.Privacy{ContentCaptured: e.Content != nil, Redactions: redactions, DetectorHits: hits}
 }
+
+// MaxPromptBytes is how much of a prompt is stored.
+const MaxPromptBytes = 32 << 10
+
+const truncatedMark = "…[TRUNCATED]"
 
 // truncate cuts s to at most n bytes on a character boundary.
 func truncate(s string, n int) string {
@@ -111,9 +131,9 @@ func unescape(data []byte, limit int) string {
 
 var jsonEscapes = strings.NewReplacer(`\\`, `\`, `\"`, `"`, `\/`, `/`, `\n`, "\n", `\r`, "\r", `\t`, "\t")
 
-// redactJSON redacts every string in a JSON document, including a value that is
-// only recognisable as secret from its key. Invalid JSON is dropped.
-func redactJSON(raw json.RawMessage) (json.RawMessage, int) {
+// RedactJSON redacts every string in a JSON document, including a value that is
+// only recognisable as secret from its key. Invalid JSON gives nil.
+func RedactJSON(raw json.RawMessage) (json.RawMessage, int) {
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.UseNumber()
 	var value any

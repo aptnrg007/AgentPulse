@@ -6,7 +6,7 @@ The first target is narrower: **M1 is done when `agentpulse install claude` foll
 
 Rules: one task at a time, tick it when its acceptance criteria pass, and **stop for review at the end of each milestone** (see CLAUDE.md).
 
-Status: M5 tasks done; PR #4 awaits review and merge, then the user tags v0.1.0. M2 2.7 deferred. M0 recording gaps are still open (see docs/claude-integration.md).
+Status: v0.2 in progress (see the end of this file). M5 tasks done; PR #4 awaits review and merge, then the user tags v0.1.0. M2 2.7 deferred. M0 recording gaps are still open (see docs/claude-integration.md).
 
 ---
 
@@ -226,3 +226,124 @@ Counters are incremented only when the event insert actually inserted a row (che
 | Project identity | Git root path | Users move repos |
 | Install mechanism | settings.json edits; Claude Code plugin in v0.2 | After v0.1 |
 | Windows | Unsupported in v0.1 | After v0.1 |
+
+---
+
+# v0.2: several providers
+
+Approved plan. Codex first, then Google's Antigravity CLI, then Grok Build. No
+Gemini CLI adapter: Google's docs say it was replaced by Antigravity CLI for free
+and Google One users. Agent Client Protocol is rejected for Grok: it drives
+sessions, and passive observation is not documented. Only recorded behaviour
+counts; documentation is a lead.
+
+**Compatibility:** existing Claude installs keep working with no reinstall;
+`hook claude` and the CLI names stay; v0.1 events and spool files are still read.
+
+## P0 — Record real payloads
+
+- [x] **P0.1 Recorder.** `agentpulse hook record <provider> [--reply JSON]`: writes the payload to `$AGENTPULSE_HOME/raw/<provider>/<event>/`, with every string redacted first, and the names of the provider's environment variables. Exit 0; stdout only what `--reply` says. A script prints each provider's registration.
+- [ ] **P0.2 Recordings.** Human step: upgrade Codex, install Antigravity (`agy`) and Grok Build, run the scripted sessions.
+- [ ] **P0.3 Fixtures and findings.** Anonymize into `internal/provider/<id>/testdata/<version>/`; write `docs/providers/<name>.md`. Answer: neutral stdout per event (Antigravity especially); token semantics against a total; trust; whether Grok runs Claude's hooks and how its payload is told apart.
+
+## P1 — Provider architecture
+
+- [x] **P1.1** `internal/settings`: the JSON splicer, diff and backup/atomic write, moved out of the Claude adapter.
+- [x] **P1.2** `internal/provider` with a static registry; Claude behind it; one shared hook pipeline; `install`, `status` and `doctor` by provider.
+- [x] **P1.3** Grok guard: `hook claude` records nothing for a Grok payload. Built from xAI's documentation; P0.3 must confirm it on a real session.
+- AC: existing tests and golden files pass unchanged; a v0.1.0 install still records. Met: golden files are unchanged and a v0.1.0 binary upgraded in place kept recording. Test code changed only where functions moved or `Run` gained its provider.
+- Left until a second provider needs it: the Claude field names in `security.Capture` (P3), the telemetry parser in `serve` (P5), `Reply` (P3 or P4).
+
+## P2 — Schema v1, database, capabilities
+
+**One schema and one set of tables for every agent, never one per agent.** Each
+record says which agent (`provider.name`, such as `claude_code`), which model
+vendor and model (`anthropic`, `claude-opus-5-5`) and which tool. The vendor is
+the model's maker, which need not be the agent's. It is absent when the model is
+unknown or not recognised.
+
+- [x] **P2.1** `agentpulse.event/v1`, additive: `event_name`, `model {vendor, name}`, `usage`, kinds `model.requested` and `model.completed`; readers accept v0 and v1. `input` means uncached input. `outcome` is omitted when unknown.
+- [x] **P2.2** Migration 0007: `api_requests` gains `provider`, `reasoning_tokens`, `source`, nullable token columns, key (provider, request_id); index sessions by provider. Upgrade test from a v0.1.0 database and spool.
+- [x] **P2.3** Capabilities (yes, partial or no, per provider and version): `agentpulse providers`, `GET /api/providers`, `doctor`.
+
+## Added scope: install once, store prompts, enforce, notify
+
+Decided with the user (2026-11-29): one machine, the user's own; nothing is sent
+off it. Prompt text is stored, redacted, with a setting to turn that off.
+Approved. The CLAUDE.md changes below are applied; each applies to the code once its task lands.
+
+Order from here: A1, A2, P3, A3, A4, then P4, P5, P6, P7.
+
+## A1 — One-command install and inventory
+
+- [x] **A1.1** `agentpulse install` with no agent: find the supported agents on this machine, show the changes, add hooks to each, and say what is left to do (Codex needs approval in `/hooks`; Claude usage needs `serve`). `--dry-run`; `uninstall` likewise. `install <agent>` stays.
+- [x] **A1.2** Record the workstation (host name, OS, architecture), agent versions, and which hooks were added, where and when. Shown by `status` and the API.
+
+## A2 — Store prompt text
+
+- [x] **A2.1** Detect piped and word-only passwords, before prompts are stored.
+- [x] **A2.2** `capture.prompts` defaults to **true**: text is redacted before any write. `capture.prompts = false` stops it. Tool inputs and outputs stay off by default. `install` and `status` say whether prompts are being stored, so an upgrade does not start silently. A broken `config.toml` stores nothing.
+- [x] **A2.3** The setting can be changed from the CLI (`config set capture.prompts`) and the dashboard. Both edit that line of `config.toml`, keeping the rest.
+- Limit to tell the user: redaction is by pattern and misses some forms, such as a password mentioned in words, so a stored prompt can contain a secret.
+
+## A3 — Prompt policy
+
+- [x] **A3.1** Mode `skip` (default), `warn` or `block`, applied when a secret is detected in a submitted prompt. `agentpulse policy show` and `policy set prompts <mode>`, kept in AgentPulse's own `policy.toml`.
+- [x] **A3.2** The hook replies per agent: Claude Code; Codex after P3. The reply never quotes the secret. The finding records what was done. Decided in the hook, without the database.
+- [x] **A3.3** Prove each on a real install before offering it: what a blocked prompt leaves in the transcript, history and context, and where a warning appears. A capability says which agents can block; others stay observe-only.
+- Fails open: if AgentPulse errs or runs out of time, the prompt goes through. The whole prompt must be scanned in `block` mode, not only the first bytes.
+- Not a guarantee: patterns miss things, and the user can remove the hooks. Blocking happens after Enter, before the model processes the prompt.
+- Later, not in v0.2: blocking tool calls.
+
+- [x] **A3.4** The policy can be set from the dashboard's Settings page (brought forward from P6).
+
+## A4 — Notifications
+
+- [ ] **A4.1** First version: a message inside the agent for new high and critical findings, where the event is shown to honour one, plus the existing findings list. **Off until turned on** (decided with the user, 2026-11-29). On a tool call about to run and a submitted prompt; findings seen only in tool output are not announced. Desktop notifications, Slack, email and webhooks are not in v0.2.
+
+## CLAUDE.md changes to apply with approval
+
+- Rule 1: the hook may reply to **block or warn on a prompt, only under a policy the user turned on**. It still always exits 0, and never approves anything or decides about a tool call.
+- Rule 5: prompt text is stored, redacted, unless turned off. Tool inputs and outputs are as before.
+- `docs/security.md` and `docs/privacy.md` change to match.
+
+
+## P3 — Codex
+
+`$CODEX_HOME/hooks.json`, command as one quoted string, trust through `/hooks`
+(never bypassed), usage from `PostModelRequest`, file paths and written lines from
+`apply_patch`, reduced capabilities for older versions.
+
+- [x] **P3.1** Shared hook-file editing, salvage and file-input reading.
+- [x] **P3.2** Adapter, install, diagnostics and capabilities, from one recorded session (8 events) and OpenAI's schemas.
+- [x] **P3.3** Token usage into the common tables; OpenAI list prices for estimates.
+- [ ] **P3.4** A live session with the installed hooks. Record a failed command, an approval and denial, `apply_patch`, an interrupt, a subagent and `/compact`; correct what differs.
+- Later: warn, block and notices for Codex.
+
+## P4 — Antigravity CLI
+
+`~/.gemini/config/hooks.json`, one named entry. **Gate:** no registration until a
+neutral reply is proven; never a decision; without one, `PreToolUse` is left out.
+No tokens, tool output or session end. `lastUserInput` is dropped unless prompts
+are captured.
+
+## P5 — Grok Build (go/no-go from P0)
+
+`~/.grok/hooks/agentpulse.json`; usage from its OpenTelemetry logs (alpha).
+The database allows a token count to be unknown; the Go fields are plain
+numbers, and must become optional if Grok leaves one out.
+
+## P6 — Dashboard
+
+Provider filter and badges, comparison, usage by provider and model. A value a
+provider does not report shows as "not reported", never 0.
+
+- [x] **P6.1** Agent filter (API, CLI, header), comparison API and page, usage by agent and model, one estimate figure that says what it is made of, a `tool_outcomes` capability.
+- [ ] **P6.2** The user checks the pages in a browser. The Search page has no agent filter yet.
+
+## P7 — Docs, e2e, release
+
+Per-provider docs and `make e2e PROVIDER=…`; the user tags v0.2.0.
+
+**⏸ STOP after each milestone for review.**
+

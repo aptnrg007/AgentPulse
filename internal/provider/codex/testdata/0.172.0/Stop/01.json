@@ -1,0 +1,14 @@
+{
+  "received_at": "2026-11-29T10:58:01.636992414Z",
+  "payload": {
+    "cwd": "/home/user/ap-record",
+    "hook_event_name": "Stop",
+    "last_assistant_message": "lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor lorem ipsum dolor sit amet c",
+    "model": "gpt-6-luna",
+    "permission_mode": "default",
+    "session_id": "01a226f4-1145-73f3-9059-e99d53e4b7e5",
+    "stop_hook_active": false,
+    "transcript_path": "/home/user/.codex/sessions/2026/11/29/rollout-2026-11-29T10-57-39-01a226f4-1145-73f3-9059-e99d53e4b7e5.jsonl",
+    "turn_id": "01a226f4-50b2-7f31-a74d-94a0e7a21aac"
+  }
+}

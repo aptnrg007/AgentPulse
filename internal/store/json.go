@@ -3,6 +3,8 @@ package store
 import (
 	"encoding/json"
 	"time"
+
+	"github.com/aptnrg007/AgentPulse/internal/event"
 )
 
 // sessionJSON is a session as the CLI and API write it. Unknown values are
@@ -18,6 +20,7 @@ type sessionJSON struct {
 	EndReason      string     `json:"end_reason,omitempty"`
 	Status         string     `json:"status"`
 	Model          string     `json:"model,omitempty"`
+	ModelVendor    string     `json:"model_vendor,omitempty"`
 	Cwd            string     `json:"cwd,omitempty"`
 	TranscriptPath string     `json:"transcript_path,omitempty"`
 	GitRoot        string     `json:"git_root,omitempty"`
@@ -39,7 +42,7 @@ func (s Session) MarshalJSON() ([]byte, error) {
 	return json.Marshal(sessionJSON{
 		ID: s.ID, Provider: s.Provider, Project: s.ProjectName, ProjectRoot: s.ProjectRoot,
 		StartedAt: at(s.StartedAt), EndedAt: at(s.EndedAt), LastEventAt: s.LastEventAt,
-		EndReason: s.EndReason, Status: s.Status, Model: s.Model, Cwd: s.Cwd,
+		EndReason: s.EndReason, Status: s.Status, Model: s.Model, ModelVendor: event.Vendor(s.Model), Cwd: s.Cwd,
 		TranscriptPath: s.TranscriptPath,
 		GitRoot:        s.GitRoot, GitHeadStart: s.GitHeadStart, GitHeadEnd: s.GitHeadEnd, Prompts: s.PromptCount, Tools: s.ToolCount, Errors: s.ErrorCount,
 	})

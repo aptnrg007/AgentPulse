@@ -12,6 +12,7 @@ import (
 
 	"github.com/aptnrg007/AgentPulse/internal/event"
 	"github.com/aptnrg007/AgentPulse/internal/privacy"
+	"github.com/aptnrg007/AgentPulse/internal/provider/registry"
 	"github.com/aptnrg007/AgentPulse/internal/security"
 	"github.com/aptnrg007/AgentPulse/internal/store"
 )
@@ -51,7 +52,7 @@ func scan(ctx context.Context, a *app, engine *security.Engine, c security.Conte
 			if t := e.Tool; t != nil && t.Category == event.Shell && len(t.Target) > privacy.MaxCommandBytes-4 {
 				cut[e.Correlation.ToolUseID] = true
 			}
-			added, err := a.db.AddFindings(ctx, e, engine.Findings(e, security.Capture(e), c))
+			added, err := a.db.AddFindings(ctx, e, engine.Findings(e, security.Capture(e, fileReader(e.Provider.Name)), c))
 			if err != nil {
 				return result, err
 			}
@@ -209,4 +210,14 @@ func findingStatusCmd(use, short, status string) *cobra.Command {
 			return nil
 		},
 	}
+}
+
+// fileReader is how the agent that sent an event describes what it writes.
+func fileReader(providerID string) security.FileReader {
+	for _, p := range registry.All() {
+		if p.ID() == providerID {
+			return p.FileInput
+		}
+	}
+	return nil
 }

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useAgents } from "./agents";
 import type { Loaded } from "./api";
 import { sessionDuration, shortId, when } from "./format";
 import type { Coverage, Session, Severity } from "./types/api";
@@ -36,8 +37,8 @@ export function CoverageNotice({ coverage }: { coverage: Coverage }) {
   if (lack === 0) return null;
   return (
     <p className="notice warn">
-      ⚠ {lack} of {have + lack} sessions in this period {lack === 1 ? "has" : "have"} no usage data, so totals are too low. Usage is
-      recorded only while <code>agentpulse serve</code> runs, after <code>agentpulse install claude --usage</code>.
+      ⚠ {lack} of {have + lack} sessions in this period {lack === 1 ? "has" : "have"} no usage data, so totals may be too low.
+      Claude Code sends usage only while <code>agentpulse serve</code> runs, after <code>agentpulse install</code>.
     </p>
   );
 }
@@ -51,12 +52,14 @@ export const Status = ({ status }: { status: Session["status"] }) => (
 );
 
 export function SessionTable({ sessions }: { sessions: Session[] }) {
+  const { name, reportsOutcomes } = useAgents();
+  const mixed = new Set(sessions.map((s) => s.provider)).size > 1;
   return (
     <div className="scroll">
       <table>
         <thead>
           <tr>
-            <th>Session</th><th>Project</th><th>Started</th><th>Duration</th><th>Status</th>
+            <th>Session</th>{mixed && <th>Agent</th>}<th>Project</th><th>Started</th><th>Duration</th><th>Status</th>
             <th className="num">Prompts</th><th className="num">Tools</th><th className="num">Errors</th><th>Model</th>
           </tr>
         </thead>
@@ -64,13 +67,16 @@ export function SessionTable({ sessions }: { sessions: Session[] }) {
           {sessions.map((s) => (
             <tr key={s.id}>
               <td><a href={`#/sessions/${encodeURIComponent(s.id)}`}><code>{shortId(s.id)}</code></a></td>
+              {mixed && <td><span className="badge">{name(s.provider)}</span></td>}
               <td title={s.project_root}>{s.project ?? "–"}</td>
               <td>{when(s.started_at)}</td>
               <td>{sessionDuration(s)}</td>
               <td><Status status={s.status} /></td>
               <td className="num">{s.prompts}</td>
               <td className="num">{s.tools}</td>
-              <td className="num">{s.errors}</td>
+              <td className="num">
+                {reportsOutcomes(s.provider) ? s.errors : <span className="muted" title="not reported">–</span>}
+              </td>
               <td>{s.model ?? "–"}</td>
             </tr>
           ))}

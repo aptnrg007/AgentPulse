@@ -2,9 +2,9 @@
 # defaults. An unknown key is an error.
 
 [capture]
-# Off by default: only metadata, and redacted commands and paths, are stored.
-prompts = false
-tool_inputs = false
+# Prompt text is stored with secrets redacted. false stores none of it.
+prompts = true
+tool_inputs = false        # off by default: whole tool inputs, redacted
 
 [hook]
 deadline_ms = 250          # the hook gives up and spools after this

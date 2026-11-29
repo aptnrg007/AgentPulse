@@ -1,0 +1,17 @@
+{
+  "received_at": "2026-11-29T10:57:59.860009814Z",
+  "payload": {
+    "cwd": "/home/user/ap-record",
+    "hook_event_name": "PreToolUse",
+    "model": "gpt-6-luna",
+    "permission_mode": "default",
+    "session_id": "01a226f4-1145-73f3-9059-e99d53e4b7e5",
+    "tool_input": {
+      "command": "temp_file=$(mktemp /tmp/ap-record-check.XXXXXX) && printf 'temporary file check\\n' > \"$temp_file\" && cat \"$temp_file\" && rm \"$temp_file\" && if [ ! -e \"$temp_file\" ]; then printf 'deleted\\n'; else printf 'still exists\\n'; exit 1; fi"
+    },
+    "tool_name": "Bash",
+    "tool_use_id": "exec-ce6a746c-1d39-4934-b142-4ec023710be5",
+    "transcript_path": "/home/user/.codex/sessions/2026/11/29/rollout-2026-11-29T10-57-39-01a226f4-1145-73f3-9059-e99d53e4b7e5.jsonl",
+    "turn_id": "01a226f4-50b2-7f31-a74d-94a0e7a21aac"
+  }
+}

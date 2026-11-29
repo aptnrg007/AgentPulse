@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/aptnrg007/AgentPulse/internal/event"
+	"github.com/aptnrg007/AgentPulse/internal/provider/claude"
 	"github.com/aptnrg007/AgentPulse/internal/store"
 )
 
@@ -80,7 +81,9 @@ func replay(t *testing.T, home string) {
 	}
 }
 
-func run(payload string) { Run(context.Background(), strings.NewReader(payload)) }
+func run(payload string) {
+	Run(context.Background(), claude.Adapter{}, strings.NewReader(payload), io.Discard)
+}
 
 const stop = `{"session_id":"s1","hook_event_name":"Stop","prompt_id":"p1","cwd":"/w"}`
 
@@ -156,7 +159,7 @@ func TestRunGivesUpOnStalledStdin(t *testing.T) {
 	r, w := io.Pipe()
 	defer w.Close()
 	start := time.Now()
-	Run(context.Background(), r)
+	Run(context.Background(), claude.Adapter{}, r, io.Discard)
 	if elapsed := time.Since(start); elapsed > 500*time.Millisecond {
 		t.Errorf("took %v", elapsed)
 	}
@@ -165,13 +168,54 @@ func TestRunGivesUpOnStalledStdin(t *testing.T) {
 	}
 }
 
+// panicking is a provider whose parser quotes the payload in a panic.
+type panicking struct{ claude.Adapter }
+
+func (panicking) Normalize(p []byte, _ time.Time) (event.Envelope, error) { panic(string(p)) }
+
 func TestRunRecoversFromPanics(t *testing.T) {
 	home := newHome(t, "")
-	defer func(old func([]byte, time.Time) (event.Envelope, error)) { normalize = old }(normalize)
-	normalize = func(p []byte, _ time.Time) (event.Envelope, error) { panic(string(p)) }
-	run(`TOPSECRET`)
+	Run(context.Background(), panicking{}, strings.NewReader(`TOPSECRET`), io.Discard)
 	if log := logged(t, home); !strings.Contains(log, "panic: string") || strings.Contains(log, "TOPSECRET") {
 		t.Errorf("log = %s", log)
+	}
+}
+
+// Grok Build runs the hooks in Claude's settings: none of that may be recorded
+// as Claude Code.
+func TestRunIgnoresGrok(t *testing.T) {
+	claudeShaped := `{"session_id":"s1","hook_event_name":"Stop"}`
+	grokShaped := `{"hookEventName":"pre_tool_use","sessionId":"s1","session_id":"s1",` +
+		`"hook_event_name":"PreToolUse","toolInput":{"command":"TOPSECRET"}}`
+	for _, tt := range []struct {
+		name, env, payload string
+		want               int
+	}{
+		{"grok payload", "", grokShaped, 0},
+		{"grok environment", "PreToolUse", claudeShaped, 0},
+		{"grok payload too large", "", grokShaped[:len(grokShaped)-1] + `,"x":"` + strings.Repeat("y", 2000) + `"}`, 0},
+		{"claude", "", claudeShaped, 1},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			home := newHome(t, "[hook]\ndeadline_ms = 5000\nmax_stdin_bytes = 1000\n")
+			t.Setenv("GROK_HOOK_EVENT", tt.env)
+			run(tt.payload)
+			if s := spooled(t, home); s != "" {
+				t.Errorf("spooled: %s", s)
+			}
+			if tt.want == 0 {
+				if _, err := os.Stat(filepath.Join(home, store.DBFile)); !os.IsNotExist(err) {
+					t.Errorf("the database was touched: %v", err)
+				}
+				if log := logged(t, home); log != "" {
+					t.Errorf("log = %s", log)
+				}
+				return
+			}
+			if got := events(t, home); len(got) != tt.want {
+				t.Errorf("%d events", len(got))
+			}
+		})
 	}
 }
 
@@ -209,19 +253,6 @@ func TestRunOversizedPayload(t *testing.T) {
 	}
 }
 
-func TestClaudeVersion(t *testing.T) {
-	for _, tt := range []struct{ execPath, aiAgent, want string }{
-		{"/x/claude/versions/2.1.332", "", "2.1.332"},
-		{"/usr/bin/claude", "claude-code_2-1-301_agent", "2.1.301"},
-		{"", "something-else", ""},
-	} {
-		env := map[string]string{"CLAUDE_CODE_EXECPATH": tt.execPath, "AI_AGENT": tt.aiAgent}
-		if got := claudeVersion(func(k string) string { return env[k] }); got != tt.want {
-			t.Errorf("%+v: got %q", tt, got)
-		}
-	}
-}
-
 func TestTailWriter(t *testing.T) {
 	long := strings.Repeat("0123456789", tailBytes)
 	for _, chunk := range []int{1, 7, tailBytes, len(long)} {
@@ -248,7 +279,7 @@ func TestRunPrunesAccordingToRetention(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		old, err := normalize([]byte(`{"session_id":"old","hook_event_name":"Stop"}`), time.Now().AddDate(0, 0, -100))
+		old, err := claude.Normalize([]byte(`{"session_id":"old","hook_event_name":"Stop"}`), time.Now().AddDate(0, 0, -100))
 		if err != nil {
 			t.Fatal(err)
 		}

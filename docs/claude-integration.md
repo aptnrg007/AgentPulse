@@ -316,3 +316,41 @@ On macOS only the automated tests have run. AgentPulse has not been used with
 Claude Code there. A file size limit does not stop an append on that runner, so
 the simulated full disk test is skipped on macOS.
 
+## Other agents that run Claude's hooks
+
+**Documented by xAI, not yet observed.** Grok Build runs the hooks in
+`~/.claude/settings.json` by default. `hook claude` records nothing when
+`GROK_HOOK_EVENT` is set or the payload has `hookEventName`. P0 must confirm both
+on a real Grok session. v0.1.0 has no such check, so with it installed Grok
+sessions may appear as Claude Code's.
+
+## Prompt policy replies
+
+For `UserPromptSubmit` the hook prints
+`{"decision":"block","reason":…,"hookSpecificOutput":{"hookEventName":"UserPromptSubmit","suppressOriginalPrompt":true}}`
+or `{"systemMessage":…}`.
+
+**Block, observed** in one interactive session, Claude Code 2.1.332, Linux
+(2026-11-29), with a fake password:
+
+- The prompt was rejected. The transcript has a `system` entry "UserPromptSubmit
+  operation blocked by hook:" followed by the reason, and no `Original prompt:`.
+- The blocked prompt was in no file under `~/.claude`, the transcript and
+  prompt history included, searched just after the session. The documentation
+  says they can contain it, so do not rely on this.
+- The next prompt was answered normally and had a new `prompt_id`.
+
+**Warn, observed** in a second session the same day: the prompt was sent and
+answered; the user confirmed the warning; the transcript holds it as a
+`hook_system_message` attachment, and it appeared in none of the transcript's
+`api-request` entries, so the model was not given it.
+
+Not tested: other Claude Code versions, macOS, headless mode, and whether other
+events show a `systemMessage`.
+
+## Notices
+
+The hook prints `{"systemMessage":…}` for `PreToolUse` and `UserPromptSubmit`.
+**Not yet observed for `PreToolUse`:** that the message is shown, and that the
+permission prompt appears exactly as without it. `UserPromptSubmit` is the same
+reply as the prompt policy's warning, seen above.

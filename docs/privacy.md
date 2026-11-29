@@ -23,9 +23,24 @@ For each hook event:
 - model, permission mode, Claude Code version, why a session started or ended,
   and notification type
 - how many times each secret detector matched
+- **the text of your prompts**, redacted and cut to 32 KB. To store none of it,
+  run `agentpulse config set capture.prompts false` or use the dashboard's
+  Settings page: either changes only that line of `config.toml`, backing the file
+  up first. It applies from the next prompt; prompts already stored are kept.
+  AgentPulse 0.1 did not store prompts by default.
 
 The target is part of a tool's input. If your commands, paths or search patterns
 are sensitive, treat the database as sensitive.
+
+When you run `install`, AgentPulse also records **this machine's host name**,
+operating system and architecture, and which hooks it added: the settings file's
+path, the binary, the events, the agent's version and when. `uninstall` removes
+the entry for that file. None of it leaves the machine.
+
+## Codex
+
+The same is stored for Codex, from its hooks: also the model, and per model
+request the token counts. Its replies are not stored.
 
 ## Session diffs
 
@@ -62,7 +77,6 @@ no password: any program on your machine can send it data.
 
 | Setting | Adds |
 | --- | --- |
-| `capture.prompts = true` | prompt text, redacted |
 | `capture.tool_inputs = true` | the whole tool input (including file contents that are written), redacted |
 
 ## Never stored
@@ -83,6 +97,9 @@ spool or the logs. It recognizes:
 - passwords in URLs, bearer tokens and Basic authentication headers
 - passwords given to `curl -u`, `mysql -p`, `mariadb -p` and `sshpass -p`
 - environment variables ending `_PASS`, `_PWD` or `PASSWORD`
+- anything written as `password=…` or quoted after `password`, even a plain word
+- a password `echo`ed or `printf`ed into `sudo -S`, `--password-stdin`,
+  `passwd --stdin` or `chpasswd`
 - `password`, `secret`, `token` or `api_key` assignments and flags with a
   random-looking value
 
@@ -94,8 +111,10 @@ stored **as written**:
 
 | Form | Example |
 | --- | --- |
-| A password piped in | `echo "S3cretPass9" \| docker login --password-stdin` |
-| A lower-case assignment of words, or under 8 characters | `password=correcthorsebattery` |
+| A password mentioned in words | `my password is S3cretPass9` |
+| A password piped another way | `cat pw.txt \| sudo -S ls`, `sudo -S ls <<< S3cretPass9` |
+| A word after another name | `secret=correcthorsebattery` |
+| A password that looks like a variable name | `password=correct_horse` |
 | A password flag of another program | `7z a -pS3cretPass9 x.7z` |
 | A secret with nothing to identify it | `git commit -m 'the code is S3cretPass9'` |
 
@@ -116,6 +135,7 @@ if capture was on. What happens to that file is up to you.
 | `spool/rejected.log` | spool lines that could not be stored |
 | `logs/hook.log` | problems the hook met: no payloads, but errors can include IDs and paths |
 | `config.toml` | your settings |
+| `policy.toml` | the prompt policy, if you set one |
 
 `install` also writes backups of your Claude settings file next to it. They
 contain whatever the file contained.
@@ -131,7 +151,7 @@ are reused over time, and `data vacuum` erases them at once.
 | Command | Removes |
 | --- | --- |
 | `agentpulse sessions delete <id>` | one session |
-| `agentpulse data clear` | everything recorded, the spool, the logs and `raw/`; settings, rules, prices and the key stay |
+| `agentpulse data clear` | everything recorded, the spool, the logs and `raw/`; settings, rules, prices, the key and the record of what is installed stay |
 | `agentpulse data vacuum` | what has already been deleted, from the database files |
 
 `sessions delete` and `data clear` also rebuild the database, so the deleted text

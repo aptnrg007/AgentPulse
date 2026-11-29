@@ -1,3 +1,4 @@
+import { estimateLabel, useAgents, withAgent } from "../agents";
 import { useApi } from "../api";
 import { DailyCost } from "../charts";
 import { Async, Card, CoverageNotice, Empty, SessionTable, Tile } from "../components";
@@ -5,13 +6,17 @@ import { allTokens, compact, count, usd } from "../format";
 import type { Overview as Data } from "../types/api";
 
 export function Overview({ days }: { days: number }) {
-  const value = useApi<Data>(`/api/overview?days=${days}`);
+  const { selected, seen, reportsOutcomes } = useAgents();
+  const value = useApi<Data>(`/api/overview?${withAgent({ days: String(days) }, selected)}`);
+  // Agents whose failures are unknown are not in the error count.
+  const silent = (selected ? seen.filter((a) => a.info.id === selected) : seen)
+    .filter((a) => !reportsOutcomes(a.info.id));
   return (
     <Async value={value}>
       {(d) =>
         d.recent.length === 0 ? (
           <Empty>
-            Nothing recorded yet. Run <code>agentpulse install claude</code>, then use Claude Code.
+            Nothing recorded yet. Run <code>agentpulse install</code>, then use your coding agent.
           </Empty>
         ) : (
           <>
@@ -20,10 +25,12 @@ export function Overview({ days }: { days: number }) {
               <Tile label="Active sessions" value={count(d.activity.sessions)} />
               <Tile label="Prompts" value={count(d.activity.prompts)} />
               <Tile label="Tool calls" value={count(d.activity.tools)} />
-              <Tile label="Errors" value={count(d.activity.errors)} />
+              <Tile label="Errors"
+                value={selected && silent.length > 0 ? "not reported" : count(d.activity.errors)}
+                note={!selected && silent.length > 0 ? `not reported by ${silent.map((a) => a.info.name).join(", ")}` : undefined} />
               <Tile label="Tokens" value={compact(allTokens(d.usage))} note={`${count(d.usage.requests)} requests`} />
-              <Tile label="Estimated cost" value={usd(d.usage.reported_estimate_usd)}
-                note="Claude Code-reported estimate, not billing" />
+              <Tile label="Estimated cost" value={d.usage.requests ? usd(d.usage.estimate_usd) : "–"}
+                note={d.usage.requests ? `${estimateLabel(d.usage)}, not billing` : "no usage data"} />
             </div>
             {d.usage.requests > 0 && (
               <Card title="Estimated cost per day">

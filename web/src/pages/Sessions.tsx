@@ -1,4 +1,5 @@
 import { useDeferredValue, useState } from "react";
+import { useAgents, withAgent } from "../agents";
 import { useApi } from "../api";
 import { Async, Card, Empty, SessionTable } from "../components";
 import type { Sessions as Data } from "../types/api";
@@ -7,7 +8,8 @@ export function Sessions() {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const query = useDeferredValue(search);
-  const value = useApi<Data>(`/api/sessions?${new URLSearchParams({ q: query, status })}`);
+  const { selected } = useAgents();
+  const value = useApi<Data>(`/api/sessions?${withAgent({ q: query, status }, selected)}`);
   return (
     <Card title="Sessions">
       <div className="filters">

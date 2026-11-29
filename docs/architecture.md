@@ -20,8 +20,9 @@ Claude Code ──telemetry (OTLP/HTTP)──▶ serve :4318 ──▶ SQLite �
 ## The hook
 
 1. Read stdin, up to `max_stdin_bytes`.
-2. `provider/claude.Normalize`: payload to a v0 envelope
-   ([event-schema.md](event-schema.md)). Pure.
+2. The provider named on the command line turns the payload into an envelope
+   ([event-schema.md](event-schema.md)). Pure. A payload from another agent that
+   runs this one's hooks is dropped here.
 3. `privacy.Apply`: redact, drop content that is not captured, scan and discard
    tool output. Nothing is written before this step, and the store rejects an
    envelope that skipped it.
@@ -30,7 +31,10 @@ Claude Code ──telemetry (OTLP/HTTP)──▶ serve :4318 ──▶ SQLite �
 5. `store.Ingest`: one transaction for the project, session, event and counters.
 6. If time remains, replay one spool file.
 
-It always exits 0 and writes nothing to stdout. It has `deadline_ms` in total and
+It always exits 0. It writes to stdout only to warn about or block a submitted
+prompt under `policy.toml`, deciding before it touches the database. A blocked
+prompt gets an ID of its own, since the next one may reuse the agent's prompt ID.
+Otherwise it writes nothing to stdout. It has `deadline_ms` in total and
 keeps part of that back: if the database has not accepted the event by then, the
 event goes to the spool.
 
@@ -45,7 +49,9 @@ nothing. That makes replaying the spool safe.
 | `internal/config` | data directory and `config.toml` |
 | `internal/event` | envelope, IDs, JSON Schema |
 | `internal/privacy` | detectors, redaction, capture policy |
-| `internal/provider/claude` | payload adapter, settings install and uninstall, fixtures |
+| `internal/provider` | what AgentPulse needs from an agent; `registry` lists them |
+| `internal/provider/claude` | Claude Code: payload adapter, hook registration, diagnostics, fixtures |
+| `internal/settings` | editing an agent's JSON settings without rewriting them |
 | `internal/store` | SQLite, migrations, queries, spool |
 | `internal/hook` | the hot path |
 | `internal/security` | rules, shell parsing and findings |
@@ -62,6 +68,16 @@ It listens on 127.0.0.1 only. The dashboard and API need the token in the
 printed URL, and every request must name a loopback host. The telemetry
 receiver takes no token but refuses browser requests. The dashboard loads nothing
 from elsewhere, which its content security policy enforces.
+
+`POST /api/settings` is the one request that changes anything: it sets
+`capture.prompts`, the prompt policy or notices. It must be JSON and from the dashboard's own origin, so that
+no other page can send it with the sign-in cookie.
+
+`GET /api/workstation` returns this machine and the hooks `install` added.
+
+`GET /api/providers` says what each supported agent reports (`yes`, `partial` or
+`no`, with a note). It is the same declaration `agentpulse providers` prints:
+what an agent does not report is never filled in.
 
 ## Storage notes
 

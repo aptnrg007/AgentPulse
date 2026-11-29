@@ -1,5 +1,5 @@
 {
-  "spec": "agentpulse.event/v0",
+  "spec": "agentpulse.event/v1",
   "id": "evt_01m8gg5tyvnvyzvj07ws34d1cq",
   "time": "2026-11-28T07:16:09.307Z",
   "provider": {
@@ -9,6 +9,7 @@
   "session_id": "claude_code:56630622-6b22-4cd3-8d1b-3c45b0ba2074",
   "project": null,
   "kind": "session.ended",
+  "event_name": "SessionEnd",
   "correlation": {
     "prompt_id": "0728b635-88f0-48ea-865d-1b47398909d4",
     "tool_use_id": null,

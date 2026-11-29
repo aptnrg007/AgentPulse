@@ -19,6 +19,20 @@ export async function get<T>(path: string, signal: AbortSignal): Promise<T> {
   return body as T;
 }
 
+export async function post<T>(path: string, value: unknown): Promise<T> {
+  const response = await fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(value),
+  });
+  if (response.status === 401) {
+    throw new Error("Not signed in. Open the URL that `agentpulse serve` printed.");
+  }
+  const body: unknown = await response.json();
+  if (!response.ok) throw new Error((body as ApiError).error);
+  return body as T;
+}
+
 /** Fetches path, again whenever new events arrive. Old data stays on screen meanwhile. */
 export function useApi<T>(path: string): Loaded<T> {
   const revision = useContext(Revision);

@@ -1,0 +1,26 @@
+{
+  "received_at": "2026-11-29T10:57:59.908399051Z",
+  "payload": {
+    "attempt_number": 1,
+    "cwd": "/home/user/ap-record",
+    "error": null,
+    "hook_event_name": "PostModelRequest",
+    "kind": "sampling",
+    "model": "gpt-6-luna",
+    "request_id": "3dbea185-7b83-4ddc-8bb5-c98ed446d590",
+    "response_id": "lorem ipsum dolor sit amet consectetur adipiscing elit ",
+    "session_id": "01a226f4-1145-73f3-9059-e99d53e4b7e5",
+    "status": "completed",
+    "thread_id": "01a226f4-1145-73f3-9059-e99d53e4b7e5",
+    "token_usage": {
+      "cache_write_input_tokens": 0,
+      "cached_input_tokens": 11136,
+      "input_tokens": 14417,
+      "output_tokens": 139,
+      "reasoning_output_tokens": 0,
+      "total_tokens": 14556
+    },
+    "transcript_path": "/home/user/.codex/sessions/2026/11/29/rollout-2026-11-29T10-57-39-01a226f4-1145-73f3-9059-e99d53e4b7e5.jsonl",
+    "turn_id": "01a226f4-50b2-7f31-a74d-94a0e7a21aac"
+  }
+}

@@ -1,3 +1,4 @@
+import { noneReported, useAgents, withAgent } from "../agents";
 import { useApi } from "../api";
 import { CostByModel, DailyCost, UsageTable } from "../charts";
 import { Async, Card, CoverageNotice, Empty, Tile } from "../components";
@@ -5,7 +6,8 @@ import { compact, count, shortId, usd } from "../format";
 import type { Usage as Data } from "../types/api";
 
 export function Usage({ days }: { days: number }) {
-  const value = useApi<Data>(`/api/usage?days=${days}`);
+  const { selected, name } = useAgents();
+  const value = useApi<Data>(`/api/usage?${withAgent({ days: String(days) }, selected)}`);
   return (
     <Async value={value}>
       {(d) => {
@@ -17,13 +19,17 @@ export function Usage({ days }: { days: number }) {
             <CoverageNotice coverage={d.coverage} />
             {t.requests === 0 ? (
               <Empty>
-                No usage in this period. Run <code>agentpulse install claude --usage</code>, keep{" "}
-                <code>agentpulse serve</code> running, and start a new Claude Code session.
+                No usage in this period. Run <code>agentpulse install</code> and start a new session. Claude Code
+                also needs <code>agentpulse serve</code> to be running.
               </Empty>
             ) : (
               <>
                 <div className="tiles">
-                  <Tile label="Claude Code-reported estimate" value={usd(t.reported_estimate_usd)} />
+                  <Tile label="Estimate reported by the agent"
+                    value={noneReported(t) ? "not reported" : usd(t.reported_estimate_usd)}
+                    note={t.requests_without_reported_estimate && !noneReported(t)
+                      ? `${count(t.requests_without_reported_estimate)} requests have none`
+                      : undefined} />
                   <Tile label="Pricing-table estimate" value={usd(t.table_estimate_usd)}
                     note={t.requests_without_table_price
                       ? `leaves out ${count(t.requests_without_table_price)} requests with no price`
@@ -42,9 +48,22 @@ export function Usage({ days }: { days: number }) {
                     <UsageTable groups={d.report.by_week} heading="Week of" />
                   </details>
                 </Card>
+                {d.report.by_provider.length > 1 && (
+                  <Card title="By agent">
+                    <UsageTable groups={d.report.by_provider} heading="Agent" name={(g) => name(g.key)} />
+                  </Card>
+                )}
                 <Card title="Estimated cost by model">
                   <CostByModel groups={d.report.by_model} />
-                  <UsageTable groups={d.report.by_model} heading="Model" />
+                  <UsageTable groups={d.report.by_model} heading="Model"
+                    name={(g) => (
+                      <>
+                        {g.key || "unknown"}
+                        {d.report.by_provider.length > 1 && g.provider && (
+                          <span className="badge">{name(g.provider)}</span>
+                        )}
+                      </>
+                    )} />
                 </Card>
                 <Card title="By project">
                   <UsageTable groups={d.report.by_project} heading="Project" name={(g) => g.label ?? "no project"} />

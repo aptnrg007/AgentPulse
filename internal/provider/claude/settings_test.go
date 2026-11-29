@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/aptnrg007/AgentPulse/internal/golden"
+	"github.com/aptnrg007/AgentPulse/internal/settings"
 )
 
 const binary = "/opt/agent pulse/bin/agentpulse"
@@ -253,9 +254,9 @@ func TestBackups(t *testing.T) {
 		c, err = PlanUninstall(path)
 		apply(t, c, err)
 	}
-	left, err := filepath.Glob(path + backupInfix + "*")
-	if err != nil || len(left) != keptBackups {
-		t.Errorf("%d backups, %v; want %d", len(left), err, keptBackups)
+	left, err := filepath.Glob(path + settings.BackupInfix + "*")
+	if err != nil || len(left) != settings.KeptBackups {
+		t.Errorf("%d backups, %v; want %d", len(left), err, settings.KeptBackups)
 	}
 	if slices.Contains(left, first) {
 		t.Error("the oldest backup was not the one pruned")
@@ -275,27 +276,6 @@ func TestSymlinkedSettingsStayALink(t *testing.T) {
 		t.Fatalf("link replaced: %v %v", info, err)
 	}
 	assertInstalled(t, target)
-}
-
-func TestUnifiedDiff(t *testing.T) {
-	numbered := func(lines ...string) []byte { return []byte(strings.Join(lines, "\n") + "\n") }
-	for _, tt := range []struct {
-		name          string
-		before, after []byte
-		want          string
-	}{
-		{"same", []byte("a\n"), []byte("a\n"), ""},
-		{"new file", nil, []byte("a\n"), "--- f\n+++ f\n@@ -0,0 +1,1 @@\n+a\n"},
-		{"one line", []byte("{}"), []byte("{\n}\n"),
-			"--- f\n+++ f\n@@ -1,1 +1,2 @@\n-{}\n\\ No newline at end of file\n+{\n+}\n"},
-		{"two hunks", numbered("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"),
-			numbered("1", "x", "3", "4", "5", "6", "7", "8", "9", "10", "11", "y"),
-			"--- f\n+++ f\n@@ -1,5 +1,5 @@\n 1\n-2\n+x\n 3\n 4\n 5\n@@ -9,4 +9,4 @@\n 9\n 10\n 11\n-12\n+y\n"},
-	} {
-		if got := UnifiedDiff("f", tt.before, tt.after); got != tt.want {
-			t.Errorf("%s:\n got %q\nwant %q", tt.name, got, tt.want)
-		}
-	}
 }
 
 func FuzzSettingsRoundTrip(f *testing.F) {
@@ -329,13 +309,13 @@ func FuzzSettingsRoundTrip(f *testing.F) {
 		// since uninstall drops what its removals leave empty. What must always
 		// hold is that every other setting keeps its bytes.
 		after, _ := load(removed)
-		for _, m := range root.members {
-			if m.key == "hooks" {
+		for _, m := range root.Members {
+			if m.Key == "hooks" {
 				continue
 			}
-			got := after.child(m.key)
-			if got == nil || string(removed[got.start:got.end]) != string(original[m.value.start:m.value.end]) {
-				t.Fatalf("setting %q changed: %q -> %q", m.key, original, removed)
+			got := after.Child(m.Key)
+			if got == nil || string(removed[got.Start:got.End]) != string(original[m.Value.Start:m.Value.End]) {
+				t.Fatalf("setting %q changed: %q -> %q", m.Key, original, removed)
 			}
 		}
 	})

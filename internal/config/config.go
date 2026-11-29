@@ -24,7 +24,8 @@ type Config struct {
 	Log       Log       `toml:"log"`
 }
 
-// Capture enables persisting content, which is off by default.
+// Capture says what content is persisted, always redacted. Prompts are by
+// default; tool inputs are not.
 type Capture struct {
 	Prompts    bool `toml:"prompts"`
 	ToolInputs bool `toml:"tool_inputs"`
@@ -80,6 +81,7 @@ var logLevels = []string{"debug", "info", "warn", "error"}
 // Default returns the configuration used when config.toml says nothing.
 func Default() Config {
 	return Config{
+		Capture: Capture{Prompts: true},
 		Hook: Hook{
 			DeadlineMS:        250,
 			MaxStdinBytes:     4 << 20,
@@ -108,18 +110,39 @@ func Path(home string) string {
 	return filepath.Join(home, "config.toml")
 }
 
+// fallback is used when config.toml cannot be read. It captures no content: a
+// mistake elsewhere in the file must not undo an opt-out.
+func fallback() Config {
+	cfg := Default()
+	cfg.Capture = Capture{}
+	return cfg
+}
+
 // Load reads config.toml under home. A missing file gives the defaults. On any
-// error it returns the defaults too, so that a caller that must not fail, such
-// as the hook, can carry on with the safe settings.
+// error it returns the defaults without content capture, so that a caller that
+// must not fail, such as the hook, can carry on.
 func Load(home string) (Config, error) {
 	path := Path(home)
-	cfg := Default()
-	meta, err := toml.DecodeFile(path, &cfg)
+	data, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return Default(), nil
 	}
 	if err != nil {
-		return Default(), fmt.Errorf("load %s: %w", path, err)
+		return fallback(), fmt.Errorf("load %s: %w", path, err)
+	}
+	cfg, err := parse(string(data))
+	if err != nil {
+		return fallback(), fmt.Errorf("load %s: %w", path, err)
+	}
+	return cfg, nil
+}
+
+// parse overlays a config file on the defaults and checks it.
+func parse(data string) (Config, error) {
+	cfg := Default()
+	meta, err := toml.Decode(data, &cfg)
+	if err != nil {
+		return cfg, err
 	}
 	if unknown := meta.Undecoded(); len(unknown) > 0 {
 		keys := make([]string, len(unknown))
@@ -129,12 +152,9 @@ func Load(home string) (Config, error) {
 				keys[i] += " (did you mean " + near + "?)"
 			}
 		}
-		return Default(), fmt.Errorf("load %s: unknown keys: %s", path, strings.Join(keys, ", "))
+		return cfg, fmt.Errorf("unknown keys: %s", strings.Join(keys, ", "))
 	}
-	if err := cfg.validate(); err != nil {
-		return Default(), fmt.Errorf("load %s: %w", path, err)
-	}
-	return cfg, nil
+	return cfg, cfg.validate()
 }
 
 func (c Config) validate() error {

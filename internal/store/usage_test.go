@@ -31,6 +31,8 @@ func TestAPIRequestsAndCoverage(t *testing.T) {
 		}
 	}
 
+	// Unsaid, a request came from telemetry.
+	full.Source, bare.Source = "otel", "otel"
 	rows, err := s.ListAPIRequests(ctx, time.Time{}, "")
 	if err != nil || len(rows) != 2 {
 		t.Fatalf("%v %v", rows, err)
@@ -78,7 +80,7 @@ func TestAPIRequestsAndCoverage(t *testing.T) {
 		base.Add(50 * time.Second):   {SessionsWithoutUsage: 1},
 		base.Add(1000 * time.Second): {},
 	} {
-		if got, err := s.Coverage(ctx, since); err != nil || got != want {
+		if got, err := s.Coverage(ctx, since, ""); err != nil || got != want {
 			t.Errorf("since %v: %+v %v, want %+v", since, got, err, want)
 		}
 	}

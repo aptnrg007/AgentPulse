@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useAgents } from "../agents";
 import { useApi } from "../api";
 import { Async, Card, Empty, Tile } from "../components";
 import { count, shortId, when } from "../format";
@@ -15,6 +16,8 @@ const categories = {
 function outcomeMeaning(outcome: Finding["outcome"]): string | undefined {
   switch (outcome) {
     case "ran": return "The tool call completed";
+    case "blocked": return "The prompt was rejected by your policy: the model did not receive it";
+    case "warned": return "The prompt was sent, with a warning";
     case "failed": return "The tool call ran and reported an error";
     case "rejected": return "The tool call was refused: it did not run";
     case "no result": return "No result was recorded: it may have been refused, or still be running";
@@ -26,19 +29,22 @@ export function Security() {
   const [status, setStatus] = useState("open");
   const [severity, setSeverity] = useState("");
   const [category, setCategory] = useState("");
+  const { selected } = useAgents();
   const value = useApi<Findings>(`/api/findings?${new URLSearchParams({ status })}`);
 
   return (
     <Async value={value}>
       {(d) => {
-        const shown = d.findings.filter(
+        // A session's ID begins with its agent's.
+        const mine = d.findings.filter((f) => !selected || f.session_id.startsWith(`${selected}:`));
+        const shown = mine.filter(
           (f) => (!severity || f.severity === severity) && (!category || f.category === category),
         );
         return (
           <>
             <div className="tiles">
               {severities.map((s) => (
-                <Tile key={s} label={s} value={count(d.findings.filter((f) => f.severity === s).length)} />
+                <Tile key={s} label={s} value={count(mine.filter((f) => f.severity === s).length)} />
               ))}
             </div>
             <Card title="Findings">

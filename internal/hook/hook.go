@@ -1,6 +1,7 @@
-// Package hook implements `agentpulse hook`, which Claude Code runs for every
-// event. Nothing here may fail loudly: no stdout, no non-zero exit, no panic,
-// and no waiting past the deadline.
+// Package hook implements `agentpulse hook`, which a coding agent runs for
+// every event. Nothing here may fail loudly: no non-zero exit, no panic, and no
+// waiting past the deadline. It writes to stdout only what a policy the user
+// turned on asks for: a block or warning for a prompt, or a notice.
 package hook
 
 import (
@@ -12,7 +13,6 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"regexp"
 	"sync/atomic"
 	"time"
 
@@ -20,7 +20,7 @@ import (
 	"github.com/aptnrg007/AgentPulse/internal/event"
 	"github.com/aptnrg007/AgentPulse/internal/gitrepo"
 	"github.com/aptnrg007/AgentPulse/internal/privacy"
-	"github.com/aptnrg007/AgentPulse/internal/provider/claude"
+	"github.com/aptnrg007/AgentPulse/internal/provider"
 	"github.com/aptnrg007/AgentPulse/internal/security"
 	"github.com/aptnrg007/AgentPulse/internal/store"
 )
@@ -36,11 +36,11 @@ const (
 	gitTimeout = 60 * time.Millisecond
 )
 
-// normalize is replaced in tests.
-var normalize = claude.Normalize
+// errForeign marks a payload that belongs to another agent.
+var errForeign = errors.New("payload is from another agent")
 
 // Run handles one hook invocation. Failures are logged, never returned.
-func Run(ctx context.Context, stdin io.Reader) {
+func Run(ctx context.Context, p provider.Provider, stdin io.Reader, stdout io.Writer) {
 	start := time.Now()
 	logger := slog.New(slog.DiscardHandler)
 	defer func() {
@@ -68,7 +68,18 @@ func Run(ctx context.Context, stdin io.Reader) {
 	work, cancel := context.WithDeadline(ctx, deadline.Add(-reserve))
 	defer cancel()
 
-	h := &handler{home: home, cfg: cfg, log: logger, deadline: deadline, normalize: normalize}
+	h := &handler{home: home, cfg: cfg, log: logger, deadline: deadline, provider: p,
+		reply: make(chan []byte, 1)}
+	// Whatever else happens, a reply that was decided is sent.
+	defer func() {
+		select {
+		case out := <-h.reply:
+			if _, err := stdout.Write(out); err != nil {
+				logger.Error("reply not written", "error", err.Error())
+			}
+		default:
+		}
+	}()
 	ready := make(chan event.Envelope, 1) // the event, once safe to write
 	done := make(chan error, 1)
 	go func() {
@@ -91,7 +102,11 @@ func Run(ctx context.Context, stdin io.Reader) {
 			err = work.Err()
 		}
 	}
-	if err == nil {
+	switch {
+	case err == nil:
+		return
+	case errors.Is(err, errForeign):
+		logger.Debug("ignored a payload from another agent", "provider", p.ID())
 		return
 	}
 	if h.stored.Load() {
@@ -117,9 +132,8 @@ type handler struct {
 	log      *slog.Logger
 	deadline time.Time
 	stored   atomic.Bool // the current event is in the database
-	// normalize is copied so that a goroutine left behind by the deadline
-	// never reads the package variable.
-	normalize func([]byte, time.Time) (event.Envelope, error)
+	provider provider.Provider
+	reply    chan []byte // what to print to the agent, if anything
 }
 
 func (h *handler) process(ctx context.Context, stdin io.Reader, ready chan<- event.Envelope) error {
@@ -206,28 +220,48 @@ func (h *handler) read(stdin io.Reader) (event.Envelope, error) {
 			return event.Envelope{}, fmt.Errorf("read stdin: %w", err)
 		}
 		head = payload[:limit]
-		if payload, err = claude.Salvage(head, tail.buf); err != nil {
+		if payload, err = h.provider.Salvage(head, tail.buf); err != nil {
 			return event.Envelope{}, fmt.Errorf("payload over %d bytes: %w", limit, err)
 		}
 	}
 
-	e, err := h.normalize(payload, receivedAt)
+	if h.provider.Foreign(payload, os.Getenv) {
+		return event.Envelope{}, errForeign
+	}
+	e, err := h.provider.Normalize(payload, receivedAt)
 	if err != nil {
 		return event.Envelope{}, err
 	}
-	e.Provider.Version = event.NullString(claudeVersion(os.Getenv))
+	e.Provider.Version = event.NullString(h.provider.Version(os.Getenv))
 	if head != nil {
 		e.ProviderData["truncated"] = true
 		e.Output = head // scanned for secrets, then discarded
 	}
+	// Decided on the text as typed, before anything slower.
+	replied := false
+	if out := h.enforce(&e, head); out != nil {
+		h.reply <- out
+		replied = true
+		// A blocked prompt's ID may be given to the next one, which must not
+		// then count as a repeat of this.
+		if e.ProviderData["policy_action"] == "blocked" {
+			e.ID = event.TimeID(e.Time, payload)
+		}
+	}
 	// The rules look at the input as it was; what they keep is redacted.
-	input := security.Capture(e)
+	input := security.Capture(e, h.provider.FileInput)
 	privacy.Apply(&e, privacy.Policy{
 		Prompts:    h.cfg.Capture.Prompts,
 		ToolInputs: h.cfg.Capture.ToolInputs,
 		ScanBytes:  h.cfg.Hook.ScanResponseBytes,
 	})
 	h.findings(&e, input)
+	// One message at most: the prompt policy's has already said it.
+	if !replied {
+		if out := h.notice(e); out != nil {
+			h.reply <- out
+		}
+	}
 	return e, nil
 }
 
@@ -268,23 +302,6 @@ func (w *tailWriter) Write(p []byte) (int, error) {
 		w.buf = w.buf[:copy(w.buf, w.buf[over:])]
 	}
 	return len(p), nil
-}
-
-var (
-	versionName = regexp.MustCompile(`^\d+\.\d+\.\d+$`)
-	aiAgent     = regexp.MustCompile(`^claude-code_(\d+)-(\d+)-(\d+)_`)
-)
-
-// claudeVersion reads the Claude Code version from the environment, if it is
-// there. Neither variable is documented for hooks.
-func claudeVersion(getenv func(string) string) string {
-	if v := filepath.Base(getenv("CLAUDE_CODE_EXECPATH")); versionName.MatchString(v) {
-		return v
-	}
-	if m := aiAgent.FindStringSubmatch(getenv("AI_AGENT")); m != nil {
-		return m[1] + "." + m[2] + "." + m[3]
-	}
-	return ""
 }
 
 // newLogger logs JSON to <home>/logs/hook.log, or nowhere. Messages must never

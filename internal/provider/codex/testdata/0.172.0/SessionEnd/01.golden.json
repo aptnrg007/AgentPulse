@@ -1,0 +1,32 @@
+{
+  "spec": "agentpulse.event/v1",
+  "id": "evt_01m8kf8ms0b3rnvkwrww6edw27",
+  "time": "2026-11-29T10:57:56Z",
+  "provider": {
+    "name": "codex",
+    "version": null
+  },
+  "session_id": "codex:01a226f4-1145-73f3-9059-e99d53e4b7e5",
+  "project": null,
+  "kind": "session.ended",
+  "event_name": "SessionEnd",
+  "correlation": {
+    "prompt_id": null,
+    "tool_use_id": null,
+    "agent_id": null,
+    "agent_type": null
+  },
+  "tool": null,
+  "outcome": null,
+  "privacy": {
+    "content_captured": false,
+    "redactions": 0,
+    "detector_hits": []
+  },
+  "provider_data": {
+    "cwd": "/home/user/ap-record",
+    "hook_event_name": "SessionEnd",
+    "reason": "other",
+    "transcript_path": "/home/user/.codex/sessions/2026/11/29/rollout-2026-11-29T10-57-39-01a226f4-1145-73f3-9059-e99d53e4b7e5.jsonl"
+  }
+}

@@ -6,6 +6,10 @@
 // and paths can still say things about you, so review the output.
 //
 // Usage: go run ./scripts/anonymize [-skip session,session] [-otel sample.json,sample.json]
+//
+// With -provider it converts what `agentpulse hook record <provider>` saved:
+//
+//	go run ./scripts/anonymize -provider codex -version 0.172.0 -out internal/provider/codex/testdata
 package main
 
 import (
@@ -28,7 +32,7 @@ import (
 var keptHookKeys = set(
 	"agentId", "agent_id", "agent_transcript_path", "agent_type", "behavior", "command",
 	"cwd", "destination", "filePath", "file_path", "hook_event_name", "level", "mode",
-	"model", "notification_type",
+	"model", "notification_type", "kind", "request_id", "thread_id", "turn_id",
 	"outputFile", "permission_mode", "prompt_id", "reason", "resolvedModel",
 	"scratchpad_dir", "session_id", "source", "status", "subagent_type", "tool_name",
 	"tool_use_id", "toolName", "transcript_path", "trigger", "type",
@@ -82,6 +86,8 @@ func main() {
 	out := flag.String("out", "internal/provider/claude/testdata", "fixture directory")
 	otel := flag.String("otel", "", "comma-separated files in <raw>/otel to save as samples")
 	skip := flag.String("skip", "", "comma-separated session ID prefixes to leave out")
+	provider := flag.String("provider", "", "convert this agent's `hook record` recordings")
+	agentVersion := flag.String("version", "", "with -provider, the agent's version")
 	flag.Parse()
 
 	u, err := user.Current()
@@ -95,6 +101,12 @@ func main() {
 	a := newAnonymizer(home, u.Username, host)
 	if *skip != "" {
 		a.skip = strings.Split(*skip, ",")
+	}
+	if *provider != "" {
+		if err := a.recorded(filepath.Join(*raw, filepath.Base(*provider)), *out, *agentVersion); err != nil {
+			fail(err)
+		}
+		return
 	}
 	if err := a.hooks(*raw, *out); err != nil {
 		fail(err)
@@ -386,4 +398,57 @@ func set(keys ...string) map[string]bool {
 		m[k] = true
 	}
 	return m
+}
+
+// recorded writes <out>/<version>/<event>/NN.json from one agent's `hook record`
+// recordings in dir, replacing earlier fixtures of that version.
+func (a *anonymizer) recorded(dir, out, ver string) error {
+	if !version.MatchString(ver) {
+		return fmt.Errorf("-version must be like 1.2.3, not %q", ver)
+	}
+	files, err := filepath.Glob(filepath.Join(dir, "*", "*.json"))
+	if err != nil {
+		return fmt.Errorf("list recordings: %w", err)
+	}
+	if len(files) == 0 {
+		return fmt.Errorf("no recordings under %s", dir)
+	}
+	if err := os.RemoveAll(filepath.Join(out, ver)); err != nil {
+		return fmt.Errorf("clear old fixtures: %w", err)
+	}
+	slices.Sort(files) // by event, then time
+	count := map[string]int{}
+	for _, f := range files {
+		event := filepath.Base(filepath.Dir(f))
+		var r struct {
+			ReceivedAt string `json:"received_at"`
+			Payload    any    `json:"payload"`
+		}
+		if !eventDir.MatchString(event) {
+			continue
+		}
+		if err := readJSON(f, &r); err != nil {
+			return err
+		}
+		if a.skipped(r.Payload) {
+			continue
+		}
+		r.Payload = a.value("", r.Payload)
+		// Fake secrets, for the redaction tests.
+		if p, ok := r.Payload.(map[string]any); ok {
+			switch event {
+			case "UserPromptSubmit":
+				appendTo(p, "prompt")
+			case "PostToolUse":
+				appendTo(p, "tool_response")
+			}
+		}
+		count[event]++
+		path := filepath.Join(out, ver, event, fmt.Sprintf("%02d.json", count[event]))
+		if err := writeJSON(path, r); err != nil {
+			return err
+		}
+	}
+	fmt.Printf("wrote fixtures for %d events to %s\n", len(count), filepath.Join(out, ver))
+	return nil
 }

@@ -8,6 +8,7 @@ import (
 
 	"github.com/aptnrg007/AgentPulse/internal/cli"
 	"github.com/aptnrg007/AgentPulse/internal/hook"
+	"github.com/aptnrg007/AgentPulse/internal/provider/registry"
 )
 
 func main() {
@@ -16,10 +17,15 @@ func main() {
 
 func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	// Everything under `hook` exits 0, even when misconfigured: a non-zero
-	// exit would interfere with Claude Code.
+	// exit would interfere with the agent.
 	if len(args) > 0 && args[0] == "hook" {
-		if len(args) > 1 && args[1] == "claude" {
-			hook.Run(ctx, stdin)
+		switch {
+		case len(args) > 2 && args[1] == "record":
+			hook.Record(ctx, args[2], args[3:], stdin, stdout)
+		case len(args) > 1:
+			if p, ok := registry.ByCommand(args[1]); ok {
+				hook.Run(ctx, p, stdin, stdout)
+			}
 		}
 		return 0
 	}

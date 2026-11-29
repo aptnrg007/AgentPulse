@@ -1,5 +1,5 @@
 {
-  "spec": "agentpulse.event/v0",
+  "spec": "agentpulse.event/v1",
   "id": "evt_e3myhjijonz5eukjyb2elahob7",
   "time": "2026-11-28T07:13:59.721Z",
   "provider": {
@@ -9,6 +9,7 @@
   "session_id": "claude_code:56630622-6b22-4cd3-8d1b-3c45b0ba2074",
   "project": null,
   "kind": "tool.failed",
+  "event_name": "PostToolUseFailure",
   "correlation": {
     "prompt_id": "0206f85a-68e9-4921-af39-29cb19c45ff1",
     "tool_use_id": "toolu_01ScxDCdLbVxQtV2GqjzTEaU",

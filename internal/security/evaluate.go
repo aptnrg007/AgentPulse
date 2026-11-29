@@ -85,35 +85,26 @@ func createKey(home, file string) error {
 type Input struct {
 	// Target is the whole command of a shell tool, or the path of a file tool.
 	Target string
+	// Paths are further files a file tool touches.
+	Paths []string
 	// Written is the text a file tool writes.
 	Written []string
 }
 
+// FileReader reads a file tool's input, in the way of the agent that sent it.
+type FileReader func(toolName string, input json.RawMessage) (paths, written []string)
+
 // Capture takes from an event what the rules look at.
-func Capture(e event.Envelope) Input {
+func Capture(e event.Envelope, read FileReader) Input {
 	var in Input
 	if e.Tool == nil {
 		return in
 	}
 	in.Target = string(e.Tool.Target)
-	if e.Tool.Category != event.FileWrite || e.Content == nil {
+	if e.Tool.Category != event.FileWrite || e.Content == nil || read == nil {
 		return in
 	}
-	var input struct {
-		Content   string `json:"content"`
-		NewString string `json:"new_string"`
-		NewSource string `json:"new_source"`
-		Edits     []struct {
-			NewString string `json:"new_string"`
-		} `json:"edits"`
-	}
-	// A field of the wrong type only loses that field.
-	_ = json.Unmarshal(e.Content.ToolInput, &input)
-	texts := []string{input.Content, input.NewString, input.NewSource}
-	for _, edit := range input.Edits {
-		texts = append(texts, edit.NewString)
-	}
-	in.Written = slices.DeleteFunc(texts, func(s string) bool { return s == "" })
+	in.Paths, in.Written = read(e.Tool.Name, e.Content.ToolInput)
 	return in
 }
 
@@ -125,7 +116,7 @@ type Context struct {
 
 // Findings applies the rules to an event that has been through the privacy
 // policy, with the input captured before it. Given a stored event and
-// Capture(stored), it arrives at the same fingerprints.
+// Capture(stored, …), it arrives at the same fingerprints.
 //
 // Only a shell tool's command counts as running something. The same text in a
 // written file is at most informational.
@@ -143,8 +134,15 @@ func (e *Engine) Findings(ev event.Envelope, in Input, c Context) []event.Findin
 		case event.Shell:
 			f.command(in.Target, cwd)
 		case event.FileRead, event.FileWrite:
-			for _, r := range e.sensitive(in.Target, cwd, c.UserDir, f.applies) {
-				f.add(r, r.Severity, sourcePath, "", t.Name+" "+relative(in.Target, cwd))
+			for i, file := range append([]string{in.Target}, in.Paths...) {
+				// The path keeps apart what one rule finds in several files.
+				subject := ""
+				if i > 0 {
+					subject = file
+				}
+				for _, r := range e.sensitive(file, cwd, c.UserDir, f.applies) {
+					f.add(r, r.Severity, sourcePath, subject, t.Name+" "+relative(file, cwd))
+				}
 			}
 			f.written(in.Written)
 		}

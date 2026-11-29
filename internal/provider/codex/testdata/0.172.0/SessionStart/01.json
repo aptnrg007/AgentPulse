@@ -1,0 +1,12 @@
+{
+  "received_at": "2026-11-29T10:57:56.425601815Z",
+  "payload": {
+    "cwd": "/home/user/ap-record",
+    "hook_event_name": "SessionStart",
+    "model": "gpt-6-luna",
+    "permission_mode": "default",
+    "session_id": "01a226f4-1145-73f3-9059-e99d53e4b7e5",
+    "source": "startup",
+    "transcript_path": "/home/user/.codex/sessions/2026/11/29/rollout-2026-11-29T10-57-39-01a226f4-1145-73f3-9059-e99d53e4b7e5.jsonl"
+  }
+}

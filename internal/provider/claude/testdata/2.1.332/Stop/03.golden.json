@@ -1,5 +1,5 @@
 {
-  "spec": "agentpulse.event/v0",
+  "spec": "agentpulse.event/v1",
   "id": "evt_01m8gjgt7smx9cnnyzkneda8ng",
   "time": "2026-11-28T07:57:06.169Z",
   "provider": {
@@ -9,6 +9,7 @@
   "session_id": "claude_code:63b2f316-1c86-40cc-88ce-add3f4539138",
   "project": null,
   "kind": "turn.completed",
+  "event_name": "Stop",
   "correlation": {
     "prompt_id": "198c6f88-4ca7-412e-8520-ff792b1f0d77",
     "tool_use_id": null,

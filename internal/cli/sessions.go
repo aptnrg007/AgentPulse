@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -12,6 +13,8 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/aptnrg007/AgentPulse/internal/event"
+	"github.com/aptnrg007/AgentPulse/internal/provider"
+	"github.com/aptnrg007/AgentPulse/internal/provider/registry"
 	"github.com/aptnrg007/AgentPulse/internal/store"
 )
 
@@ -48,7 +51,7 @@ func sessionsCmd() *cobra.Command {
 }
 
 func sessionsListCmd() *cobra.Command {
-	var project, since string
+	var project, since, agent string
 	var limit int
 	var asJSONFlag bool
 	cmd := &cobra.Command{
@@ -67,6 +70,11 @@ func sessionsListCmd() *cobra.Command {
 			defer a.db.Close()
 			filter := a.sessionFilter()
 			filter.Project, filter.Since, filter.Limit = project, from, limit
+			if agent != "" {
+				if filter.Provider, err = providerID(agent); err != nil {
+					return err
+				}
+			}
 			sessions, err := a.db.ListSessions(cmd.Context(), filter)
 			if err != nil {
 				return err
@@ -82,22 +90,65 @@ func sessionsListCmd() *cobra.Command {
 				_, err = fmt.Fprintln(out, "no sessions")
 				return err
 			}
-			rows := [][]string{{"STARTED", "DURATION", "PROJECT", "STATUS", "PROMPTS", "TOOLS", "ERRORS", "MODEL", "ID"}}
-			for _, s := range sessions {
-				rows = append(rows, []string{
-					timestamp(s.StartedAt), sessionLength(s), orDash(printable(s.ProjectName, 30)), s.Status,
-					strconv.Itoa(s.PromptCount), strconv.Itoa(s.ToolCount), strconv.Itoa(s.ErrorCount),
-					orDash(printable(s.Model, 30)), shortID(s.ID),
-				})
-			}
-			return table(out, rows)
+			return table(out, sessionRows(sessions))
 		},
 	}
 	cmd.Flags().StringVar(&project, "project", "", "only this project (name, root path or ID)")
 	cmd.Flags().StringVar(&since, "since", "", "only sessions active within, e.g. 36h or 7d")
 	cmd.Flags().IntVar(&limit, "limit", 20, "most sessions to show, 0 for all")
+	cmd.Flags().StringVar(&agent, "provider", "", "only this agent, e.g. claude or codex")
 	cmd.Flags().BoolVar(&asJSONFlag, "json", false, "print JSON")
 	return cmd
+}
+
+// sessionRows lays sessions out, naming the agent when there is more than one.
+func sessionRows(sessions []store.Session) [][]string {
+	mixed := slices.ContainsFunc(sessions, func(s store.Session) bool { return s.Provider != sessions[0].Provider })
+	header := []string{"STARTED", "DURATION", "PROJECT", "STATUS", "PROMPTS", "TOOLS", "ERRORS", "MODEL", "ID"}
+	if mixed {
+		header = append([]string{"AGENT"}, header...)
+	}
+	rows := [][]string{header}
+	for _, s := range sessions {
+		errorCount := strconv.Itoa(s.ErrorCount)
+		if !reportsOutcomes(s.Provider) {
+			errorCount = "-" // not reported, which is not none
+		}
+		row := []string{
+			timestamp(s.StartedAt), sessionLength(s), orDash(printable(s.ProjectName, 30)), s.Status,
+			strconv.Itoa(s.PromptCount), strconv.Itoa(s.ToolCount), errorCount,
+			orDash(printable(s.Model, 30)), shortID(s.ID),
+		}
+		if mixed {
+			row = append([]string{printable(s.Provider, 20)}, row...)
+		}
+		rows = append(rows, row)
+	}
+	return rows
+}
+
+// providerID accepts an agent's command name or ID.
+func providerID(name string) (string, error) {
+	for _, p := range registry.All() {
+		if name == p.Command() || name == p.ID() {
+			return p.ID(), nil
+		}
+	}
+	return "", fmt.Errorf("unknown agent %q: see agentpulse providers", name)
+}
+
+// reportsOutcomes reports whether an agent says if a tool succeeded. An agent
+// this build does not know is taken to.
+func reportsOutcomes(id string) bool {
+	for _, p := range registry.All() {
+		if p.ID() != id {
+			continue
+		}
+		return !slices.ContainsFunc(p.Capabilities(""), func(c provider.Capability) bool {
+			return c.Name == provider.ToolOutcomes && c.Support == provider.No
+		})
+	}
+	return true
 }
 
 func sessionsShowCmd() *cobra.Command {
@@ -150,17 +201,35 @@ func header(w io.Writer, s store.Session) error {
 		{"Session", printable(s.ID, 0)},
 		{"Project", project},
 		{"Status", s.Status},
-		{"Model", orDash(printable(s.Model, 0))},
+		{"Model", orDash(modelLabel(s.Model))},
 		{"Started", timestamp(s.StartedAt)},
 		{"Ended", ended},
 		{"Duration", sessionLength(s)},
-		{"Counts", fmt.Sprintf("%d prompts, %d tools, %d errors", s.PromptCount, s.ToolCount, s.ErrorCount)},
+		{"Counts", counts(s)},
 	})
 	if err != nil {
 		return err
 	}
 	_, err = fmt.Fprintln(w)
 	return err
+}
+
+// counts is a session's totals, saying so when failures are not reported.
+func counts(s store.Session) string {
+	errorCount := fmt.Sprintf("%d errors", s.ErrorCount)
+	if !reportsOutcomes(s.Provider) {
+		errorCount = "errors not reported"
+	}
+	return fmt.Sprintf("%d prompts, %d tools, %s", s.PromptCount, s.ToolCount, errorCount)
+}
+
+// modelLabel names a model and, if it is recognised, its maker.
+func modelLabel(name string) string {
+	label := printable(name, 0)
+	if vendor := event.Vendor(name); vendor != "" {
+		label += " (" + vendor + ")"
+	}
+	return label
 }
 
 // timeline renders a session's timeline as table rows.
@@ -181,8 +250,6 @@ func timeline(events []event.Envelope) [][]string {
 			tool = e.Tool.Name
 		case e.Kind == event.AgentStarted || e.Kind == event.AgentStopped:
 			tool, detail = r.Detail, ""
-		case e.Kind == event.PromptSubmitted:
-			detail = "" // too long for a column, and rarely captured
 		}
 		if r.DurationMS != nil {
 			took = duration(time.Duration(*r.DurationMS) * time.Millisecond)

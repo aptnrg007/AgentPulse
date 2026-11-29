@@ -1,0 +1,50 @@
+{
+  "spec": "agentpulse.event/v1",
+  "id": "evt_dxqp5mdcpazsuk2ifsfcljtknw",
+  "time": "2026-11-29T10:57:56Z",
+  "provider": {
+    "name": "codex",
+    "version": null
+  },
+  "session_id": "codex:01a226f4-1145-73f3-9059-e99d53e4b7e5",
+  "project": null,
+  "kind": "model.completed",
+  "event_name": "PostModelRequest",
+  "model": {
+    "vendor": "openai",
+    "name": "gpt-6-luna"
+  },
+  "usage": {
+    "input": 3281,
+    "output": 139,
+    "cache_read": 11136,
+    "cache_write": 0,
+    "reasoning": 0,
+    "total": 14556
+  },
+  "correlation": {
+    "prompt_id": "01a226f4-50b2-7f31-a74d-94a0e7a21aac",
+    "tool_use_id": null,
+    "agent_id": null,
+    "agent_type": null,
+    "request_id": "3dbea185-7b83-4ddc-8bb5-c98ed446d590"
+  },
+  "tool": null,
+  "outcome": {
+    "status": "ok",
+    "duration_ms": null,
+    "error": null
+  },
+  "privacy": {
+    "content_captured": false,
+    "redactions": 0,
+    "detector_hits": []
+  },
+  "provider_data": {
+    "attempt": 1,
+    "cwd": "/home/user/ap-record",
+    "hook_event_name": "PostModelRequest",
+    "request_kind": "sampling",
+    "transcript_path": "/home/user/.codex/sessions/2026/11/29/rollout-2026-11-29T10-57-39-01a226f4-1145-73f3-9059-e99d53e4b7e5.jsonl"
+  }
+}

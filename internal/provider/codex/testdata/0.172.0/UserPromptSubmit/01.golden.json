@@ -1,0 +1,52 @@
+{
+  "spec": "agentpulse.event/v1",
+  "id": "evt_01m8kf8ms07pq109t6jzwfk68t",
+  "time": "2026-11-29T10:57:56Z",
+  "provider": {
+    "name": "codex",
+    "version": null
+  },
+  "session_id": "codex:01a226f4-1145-73f3-9059-e99d53e4b7e5",
+  "project": null,
+  "kind": "prompt.submitted",
+  "event_name": "UserPromptSubmit",
+  "model": {
+    "vendor": "openai",
+    "name": "gpt-6-luna"
+  },
+  "correlation": {
+    "prompt_id": "01a226f4-50b2-7f31-a74d-94a0e7a21aac",
+    "tool_use_id": null,
+    "agent_id": null,
+    "agent_type": null
+  },
+  "tool": null,
+  "outcome": null,
+  "privacy": {
+    "content_captured": true,
+    "redactions": 3,
+    "detector_hits": [
+      {
+        "rule": "secret.aws_access_key",
+        "count": 1
+      },
+      {
+        "rule": "secret.github_token",
+        "count": 1
+      },
+      {
+        "rule": "secret.private_key",
+        "count": 1
+      }
+    ]
+  },
+  "content": {
+    "prompt": "lorem ipsum dolor sit amet consectetur adipis\nAKIA…[REDACTED:secret.aws_access_key]\nghp_…[REDACTED:secret.github_token]\n----…[REDACTED:secret.private_key]"
+  },
+  "provider_data": {
+    "cwd": "/home/user/ap-record",
+    "hook_event_name": "UserPromptSubmit",
+    "permission_mode": "default",
+    "transcript_path": "/home/user/.codex/sessions/2026/11/29/rollout-2026-11-29T10-57-39-01a226f4-1145-73f3-9059-e99d53e4b7e5.jsonl"
+  }
+}

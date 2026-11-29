@@ -1,0 +1,15 @@
+{
+  "received_at": "2026-11-29T10:58:00.222939779Z",
+  "payload": {
+    "attempt_number": 1,
+    "cwd": "/home/user/ap-record",
+    "hook_event_name": "PreModelRequest",
+    "kind": "sampling",
+    "model": "gpt-6-luna",
+    "request_id": "32871212-31a2-48b0-8b42-d1cde909b789",
+    "session_id": "01a226f4-1145-73f3-9059-e99d53e4b7e5",
+    "thread_id": "01a226f4-1145-73f3-9059-e99d53e4b7e5",
+    "transcript_path": "/home/user/.codex/sessions/2026/11/29/rollout-2026-11-29T10-57-39-01a226f4-1145-73f3-9059-e99d53e4b7e5.jsonl",
+    "turn_id": "01a226f4-50b2-7f31-a74d-94a0e7a21aac"
+  }
+}

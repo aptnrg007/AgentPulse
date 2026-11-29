@@ -6,44 +6,32 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/spf13/cobra"
 
-	"github.com/aptnrg007/AgentPulse/internal/provider/claude"
+	"github.com/aptnrg007/AgentPulse/internal/provider"
+	"github.com/aptnrg007/AgentPulse/internal/provider/registry"
 	"github.com/aptnrg007/AgentPulse/internal/store"
 )
 
-// registration is where AgentPulse's hooks are found.
+// registration is where AgentPulse's hooks are found for one provider.
 type registration struct {
+	provider provider.Provider
 	files    []string        // settings files that register at least one
 	events   map[string]bool // events registered anywhere
 	commands []string        // binaries they run, without repeats
 	problems []error         // settings files that could not be read
 }
 
-// settingsFiles are the settings Claude Code reads for this directory.
-func settingsFiles() ([]string, error) {
-	user, err := userSettings()
-	if err != nil {
-		return nil, err
-	}
-	local, err := projectSettings()
-	if err != nil {
-		return nil, err
-	}
-	files := []string{user, filepath.Join(filepath.Dir(local), "settings.json"), local}
-	// In the home directory the project's settings.json is the user's.
-	return slices.Compact(files), nil
-}
-
-func findRegistration() (registration, error) {
-	r := registration{events: map[string]bool{}}
-	files, err := settingsFiles()
+func findRegistration(p provider.Provider) (registration, error) {
+	r := registration{provider: p, events: map[string]bool{}}
+	files, err := p.SettingsFiles()
 	if err != nil {
 		return r, err
 	}
 	for _, file := range files {
-		handlers, err := claude.RegisteredHandlers(file)
+		handlers, err := p.Registered(file)
 		if err != nil {
 			r.problems = append(r.problems, err)
 			continue
@@ -64,15 +52,57 @@ func findRegistration() (registration, error) {
 	return r, nil
 }
 
+// registrations are the providers that have hooks, or settings that could not
+// be read. With none, it is the first provider's empty registration, so that
+// there is something to say how to install.
+func registrations() ([]registration, error) {
+	var out []registration
+	var first registration
+	for i, p := range registry.All() {
+		r, err := findRegistration(p)
+		if err != nil {
+			return nil, err
+		}
+		if i == 0 {
+			first = r
+		}
+		if len(r.files) > 0 || len(r.problems) > 0 {
+			out = append(out, r)
+		}
+	}
+	if len(out) == 0 {
+		out = append(out, first)
+	}
+	return out, nil
+}
+
 // missing lists the hook events that nothing registers.
 func (r registration) missing() []string {
 	var out []string
-	for _, ev := range claude.HookEvents {
+	for _, ev := range r.provider.Events() {
 		if !r.events[ev] {
 			out = append(out, ev)
 		}
 	}
 	return out
+}
+
+// hookRows are status's lines about installed hooks: one per provider, named
+// only when there is more than one.
+func hookRows(regs []registration) [][]string {
+	var rows [][]string
+	for _, r := range regs {
+		label := "Hooks"
+		if len(regs) > 1 {
+			label += " (" + r.provider.Name() + ")"
+		}
+		hooks := "not installed (run: agentpulse install " + r.provider.Command() + ")"
+		if len(r.files) > 0 {
+			hooks = fmt.Sprintf("%d of %d events in %s", len(r.events), len(r.provider.Events()), strings.Join(r.files, ", "))
+		}
+		rows = append(rows, []string{label, hooks})
+	}
+	return rows
 }
 
 func statusCmd() *cobra.Command {
@@ -96,7 +126,12 @@ func statusCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			reg, err := findRegistration()
+			regs, err := registrations()
+			if err != nil {
+				return err
+			}
+
+			inventory, err := inventoryRows(cmd.Context(), a.db)
 			if err != nil {
 				return err
 			}
@@ -118,22 +153,15 @@ func statusCmd() *cobra.Command {
 			if replayErr != nil {
 				spool += ", replay failed: " + printable(replayErr.Error(), 100)
 			}
-			hooks := "not installed (run: agentpulse install claude)"
-			if len(reg.files) > 0 {
-				hooks = fmt.Sprintf("%d of %d events in %s", len(reg.events), len(claude.HookEvents), reg.files[0])
-				for _, f := range reg.files[1:] {
-					hooks += ", " + f
-				}
-			}
-			return table(cmd.OutOrStdout(), [][]string{
+			return table(cmd.OutOrStdout(), append([][]string{
 				{"Database", path},
 				{"Size", fmt.Sprintf("%.1f KB", float64(size)/1024)},
 				{"Sessions", strconv.Itoa(stats.Sessions)},
 				{"Events", strconv.Itoa(stats.Events)},
 				{"Last event", timestamp(stats.LastEvent)},
+				{"Prompts", promptStorage(a.cfg)},
 				{"Spool", spool},
-				{"Hooks", hooks},
-			})
+			}, append(hookRows(regs), inventory...)...))
 		},
 	}
 }
