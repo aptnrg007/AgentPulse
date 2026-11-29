@@ -88,6 +88,7 @@ func diagnose(ctx context.Context) ([]finding, error) {
 		}
 		out = append(out, hooks...)
 		out = append(out, reg.provider.Diagnose(ctx)...)
+		out = append(out, capabilityCheck(reg.provider))
 	}
 	out = append(out, checkDatabase(ctx, home, regs[0].provider.Name())...)
 	spool, err := checkSpool(home)

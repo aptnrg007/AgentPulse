@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"github.com/aptnrg007/AgentPulse/internal/event"
+	"github.com/aptnrg007/AgentPulse/internal/provider"
+	"github.com/aptnrg007/AgentPulse/internal/provider/registry"
 	"github.com/aptnrg007/AgentPulse/internal/security"
 	"github.com/aptnrg007/AgentPulse/internal/store"
 	"github.com/aptnrg007/AgentPulse/internal/usage"
@@ -89,10 +91,22 @@ type (
 		Options store.SearchOptions `json:"options"`
 		Kinds   []event.Kind        `json:"kinds"`
 	}
+	providersResponse struct {
+		Providers []provider.Info `json:"providers"`
+	}
 	errorResponse struct {
 		Error string `json:"error"`
 	}
 )
+
+// providers is what each supported agent reports.
+func providers() providersResponse {
+	var out providersResponse
+	for _, p := range registry.All() {
+		out.Providers = append(out.Providers, provider.Describe(p))
+	}
+	return out
+}
 
 // badRequest is an error that is the caller's to fix.
 type badRequest string
@@ -145,6 +159,7 @@ func (a *API) register(mux *http.ServeMux) {
 	handle("/api/usage", a.usage)
 	handle("/api/findings", a.findings)
 	handle("/api/search", a.search)
+	handle("/api/providers", func(*http.Request) (any, error) { return providers(), nil })
 	mux.HandleFunc("GET /api/events/stream", a.stream)
 	handle("/api/", func(*http.Request) (any, error) { return nil, store.ErrNotFound })
 }

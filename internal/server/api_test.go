@@ -18,6 +18,7 @@ import (
 
 	"github.com/aptnrg007/AgentPulse/internal/event"
 	"github.com/aptnrg007/AgentPulse/internal/privacy"
+	"github.com/aptnrg007/AgentPulse/internal/provider"
 	"github.com/aptnrg007/AgentPulse/internal/provider/claude"
 	"github.com/aptnrg007/AgentPulse/internal/store"
 	"github.com/aptnrg007/AgentPulse/internal/usage"
@@ -365,7 +366,7 @@ func TestTypeScriptNamesEveryKey(t *testing.T) {
 		}
 	}
 	for _, v := range []any{overviewResponse{}, sessionsResponse{}, sessionResponse{}, eventsResponse{},
-		usageResponse{}, findingsResponse{}, diffResponse{}, searchResponse{}, errorResponse{}} {
+		usageResponse{}, findingsResponse{}, diffResponse{}, searchResponse{}, errorResponse{}, providersResponse{}} {
 		walk(reflect.TypeOf(v))
 	}
 	// store.Session writes itself, so its keys are checked from its output.
@@ -383,5 +384,14 @@ func TestTypeScriptNamesEveryKey(t *testing.T) {
 		if !regexp.MustCompile(`\b` + name + `\??:`).Match(source) {
 			t.Errorf("session key %q is not in api.ts", name)
 		}
+	}
+}
+
+func TestProvidersEndpoint(t *testing.T) {
+	_, get, _ := apiServer(t)
+	var got providersResponse
+	if code := get("/api/providers", &got); code != 200 || len(got.Providers) == 0 ||
+		got.Providers[0].ID != "claude_code" || len(got.Providers[0].Capabilities) != len(provider.CapabilityNames) {
+		t.Errorf("%d: %+v", code, got)
 	}
 }

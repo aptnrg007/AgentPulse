@@ -211,3 +211,13 @@ export interface Search {
 export interface ApiError {
   error: string;
 }
+
+export interface Capability {
+  name: string;
+  support: "yes" | "partial" | "no";
+  note?: string;
+}
+
+export interface ProvidersResponse {
+  providers: { id: string; command: string; name: string; capabilities: Capability[] }[];
+}

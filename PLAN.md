@@ -264,7 +264,7 @@ unknown or not recognised.
 
 - [x] **P2.1** `agentpulse.event/v1`, additive: `event_name`, `model {vendor, name}`, `usage`, kinds `model.requested` and `model.completed`; readers accept v0 and v1. `input` means uncached input. `outcome` is omitted when unknown.
 - [x] **P2.2** Migration 0007: `api_requests` gains `provider`, `reasoning_tokens`, `source`, nullable token columns, key (provider, request_id); index sessions by provider. Upgrade test from a v0.1.0 database and spool.
-- [ ] **P2.3** Capabilities (yes, partial or no, per provider and version): `agentpulse providers`, `GET /api/providers`, `doctor`.
+- [x] **P2.3** Capabilities (yes, partial or no, per provider and version): `agentpulse providers`, `GET /api/providers`, `doctor`.
 
 ## P3 — Codex
 

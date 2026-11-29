@@ -59,6 +59,7 @@ Usage arrives only while `serve` is running, from sessions started after the ins
 | `security scan` | Run the rules over what is recorded (stored commands and paths only) |
 | `security findings list [--status] [--severity] [--session] [--since]` | Findings, most severe first |
 | `security findings ack\|dismiss\|reopen <id>` | Triage a finding |
+| `providers [--json]` | The supported agents and what each one reports |
 | `config show`, `config path` | The effective configuration and its file |
 
 `install` backs the settings file up (`<file>.agentpulse-bak.<time>`, last five kept) before changing it. `--dry-run` shows the change as a diff.

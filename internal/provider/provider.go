@@ -20,6 +20,10 @@ type Provider interface {
 	// Name is what people call it.
 	Name() string
 
+	// Capabilities declares what this version of the agent reports, in the
+	// order of CapabilityNames. An empty version means the newest tested one.
+	Capabilities(version string) []Capability
+
 	// Normalize turns a hook payload into an envelope that has not been
 	// through the privacy policy. It does no I/O.
 	Normalize(payload []byte, receivedAt time.Time) (event.Envelope, error)
