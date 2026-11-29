@@ -1,7 +1,9 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 
@@ -21,16 +23,73 @@ var executable = func() (string, error) {
 	return filepath.EvalSymlinks(path)
 }
 
+// planInstall plans registering p in the file at path.
+func planInstall(p provider.Provider, path string, opts provider.InstallOptions) (settings.Change, error) {
+	binary, err := executable()
+	if err != nil {
+		return settings.Change{}, err
+	}
+	opts.Binary = binary
+	return p.PlanInstall(path, opts)
+}
+
+// applyChange makes a planned change and says what happened, or with dryRun
+// only shows it.
+func applyChange(out io.Writer, path string, change settings.Change, dryRun bool, done, nothing string) error {
+	if change.Empty() {
+		_, err := fmt.Fprintln(out, nothing, path)
+		return err
+	}
+	if dryRun {
+		if change.Deletes {
+			_, err := fmt.Fprintln(out, "would delete", path)
+			return err
+		}
+		_, err := fmt.Fprint(out, settings.UnifiedDiff(path, change.Before, change.After))
+		return err
+	}
+	backup, err := change.Apply()
+	if err != nil {
+		return err
+	}
+	if backup != "" {
+		if _, err := fmt.Fprintln(out, "backup:", backup); err != nil {
+			return err
+		}
+	}
+	_, err = fmt.Fprintln(out, done, path)
+	return err
+}
+
+// prepareDatabase creates or upgrades the database now: a hook has too little
+// time for it on a slow machine.
+func prepareDatabase(cmd *cobra.Command) {
+	a, err := openApp(cmd.Context())
+	if err == nil {
+		err = a.db.Close()
+	}
+	if err != nil {
+		fmt.Fprintln(cmd.ErrOrStderr(), "warning: the database is not ready:", err)
+	}
+}
+
 func installCmd() *cobra.Command {
-	cmd := verbCmd("install", "Register AgentPulse's hooks")
+	var dryRun, noUsage bool
+	cmd := &cobra.Command{
+		Use:   "install",
+		Short: "Register AgentPulse's hooks with every agent found",
+		Long: "Register AgentPulse's hooks in the user settings of every supported agent\n" +
+			"found on this machine. Name an agent to do only that one.",
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error { return installAll(cmd, dryRun, !noUsage) },
+	}
+	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "show the changes without making them")
+	cmd.Flags().BoolVar(&noUsage, "no-usage", false, "do not set up the export of token usage")
+
 	for _, p := range registry.All() {
 		var withUsage bool
 		sub := providerCmd(p, "Register AgentPulse's hooks", func(path string, project bool) (settings.Change, error) {
-			binary, err := executable()
-			if err != nil {
-				return settings.Change{}, err
-			}
-			return p.PlanInstall(path, provider.InstallOptions{Binary: binary, Project: project, Usage: withUsage})
+			return planInstall(p, path, provider.InstallOptions{Project: project, Usage: withUsage})
 		}, "installed in", "already installed in")
 
 		usage, hasUsage := p.(provider.UsageSetup)
@@ -45,13 +104,7 @@ func installCmd() *cobra.Command {
 			if dryRun, err := c.Flags().GetBool("dry-run"); err != nil || dryRun {
 				return err
 			}
-			// Create or upgrade the database now: a hook has too little time
-			// for it on a slow machine.
-			if a, err := openApp(c.Context()); err != nil {
-				fmt.Fprintln(c.ErrOrStderr(), "warning: the database is not ready:", err)
-			} else if err := a.db.Close(); err != nil {
-				return fmt.Errorf("close database: %w", err)
-			}
+			prepareDatabase(c)
 			if withUsage && hasUsage {
 				_, err := fmt.Fprintln(c.OutOrStdout(), usage.UsageNote())
 				return err
@@ -63,8 +116,87 @@ func installCmd() *cobra.Command {
 	return cmd
 }
 
+// installAll registers every agent that is present, in its user settings. One
+// that fails does not stop the others.
+func installAll(cmd *cobra.Command, dryRun, withUsage bool) error {
+	out := cmd.OutOrStdout()
+	var notes []string
+	var failures []error
+	present := 0
+	for _, p := range registry.All() {
+		if !p.Present() {
+			if _, err := fmt.Fprintf(out, "%s: not found on this machine, skipped\n", p.Name()); err != nil {
+				return err
+			}
+			continue
+		}
+		present++
+		note, err := installOne(out, p, dryRun, withUsage)
+		if err != nil {
+			failures = append(failures, fmt.Errorf("%s: %w", p.Name(), err))
+			continue
+		}
+		if note != "" {
+			notes = append(notes, p.Name()+": "+note)
+		}
+	}
+	if present == 0 {
+		return errors.New("no supported agent was found; to register one anyway, run: agentpulse install <agent>")
+	}
+	if !dryRun {
+		prepareDatabase(cmd)
+		for _, note := range notes {
+			if _, err := fmt.Fprintln(out, note); err != nil {
+				return err
+			}
+		}
+	}
+	return errors.Join(failures...)
+}
+
+// installOne registers one agent and returns what the user still has to know.
+func installOne(out io.Writer, p provider.Provider, dryRun, withUsage bool) (string, error) {
+	if _, err := fmt.Fprintf(out, "%s:\n", p.Name()); err != nil {
+		return "", err
+	}
+	path, err := p.SettingsFile(false)
+	if err != nil {
+		return "", err
+	}
+	usage, hasUsage := p.(provider.UsageSetup)
+	withUsage = withUsage && hasUsage
+	change, err := planInstall(p, path, provider.InstallOptions{Usage: withUsage})
+	if err != nil && withUsage {
+		// Telemetry that is already set up elsewhere must not cost the hooks.
+		why := err
+		withUsage = false
+		if change, err = planInstall(p, path, provider.InstallOptions{}); err == nil {
+			if _, err := fmt.Fprintln(out, "usage not set up:", why); err != nil {
+				return "", err
+			}
+		}
+	}
+	if err != nil {
+		return "", err
+	}
+	if err := applyChange(out, path, change, dryRun, "installed in", "already installed in"); err != nil {
+		return "", err
+	}
+	if withUsage {
+		return usage.UsageNote(), nil
+	}
+	return "", nil
+}
+
 func uninstallCmd() *cobra.Command {
-	cmd := verbCmd("uninstall", "Remove AgentPulse's hooks")
+	var dryRun bool
+	cmd := &cobra.Command{
+		Use:   "uninstall",
+		Short: "Remove AgentPulse's hooks from every agent",
+		Args:  cobra.NoArgs,
+		RunE:  func(cmd *cobra.Command, _ []string) error { return uninstallAll(cmd, dryRun) },
+	}
+	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "show the changes without making them")
 	for _, p := range registry.All() {
 		cmd.AddCommand(providerCmd(p, "Remove AgentPulse's hooks",
 			func(path string, _ bool) (settings.Change, error) { return p.PlanUninstall(path) },
@@ -73,13 +205,41 @@ func uninstallCmd() *cobra.Command {
 	return cmd
 }
 
-func verbCmd(verb, short string) *cobra.Command {
-	return &cobra.Command{
-		Use:   verb,
-		Short: short,
-		Args:  cobra.NoArgs,
-		RunE:  func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
+// uninstallAll removes the hooks from every agent's user settings, whether or
+// not the agent is still there, and points out any that remain elsewhere.
+func uninstallAll(cmd *cobra.Command, dryRun bool) error {
+	out := cmd.OutOrStdout()
+	var failures []error
+	for _, p := range registry.All() {
+		path, err := p.SettingsFile(false)
+		var change settings.Change
+		if err == nil {
+			change, err = p.PlanUninstall(path)
+		}
+		if err == nil {
+			if _, err := fmt.Fprintf(out, "%s:\n", p.Name()); err != nil {
+				return err
+			}
+			err = applyChange(out, path, change, dryRun, "removed from", "nothing to remove from")
+		}
+		if err != nil {
+			failures = append(failures, fmt.Errorf("%s: %w", p.Name(), err))
+			continue
+		}
+		reg, err := findRegistration(p)
+		if err != nil {
+			return err
+		}
+		for _, file := range reg.files {
+			if file != path {
+				if _, err := fmt.Fprintf(out, "still installed in %s (run there: agentpulse uninstall %s --project)\n",
+					file, p.Command()); err != nil {
+					return err
+				}
+			}
+		}
 	}
+	return errors.Join(failures...)
 }
 
 // providerCmd builds `<verb> <provider> [--project] [--dry-run]`.
@@ -99,33 +259,9 @@ func providerCmd(p provider.Provider, short string, plan func(path string, proje
 			if err != nil {
 				return err
 			}
-			out := cmd.OutOrStdout()
-			if change.Empty() {
-				_, err = fmt.Fprintln(out, nothing, path)
-				return err
-			}
-			if dryRun {
-				if change.Deletes {
-					_, err = fmt.Fprintln(out, "would delete", path)
-					return err
-				}
-				_, err = fmt.Fprint(out, settings.UnifiedDiff(path, change.Before, change.After))
-				return err
-			}
-			backup, err := change.Apply()
-			if err != nil {
-				return err
-			}
-			if backup != "" {
-				if _, err := fmt.Fprintln(out, "backup:", backup); err != nil {
-					return err
-				}
-			}
-			_, err = fmt.Fprintln(out, done, path)
-			return err
+			return applyChange(cmd.OutOrStdout(), path, change, dryRun, done, nothing)
 		},
 	}
-
 	cmd.Flags().BoolVar(&project, "project", false, "use the project's settings in this directory instead of the user settings")
 	cmd.Flags().BoolVar(&dryRun, "dry-run", false, "show the change without making it")
 	return cmd

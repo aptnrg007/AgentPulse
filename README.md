@@ -11,8 +11,8 @@ Local-first observability, analytics, and security monitoring for AI coding assi
 Requires Go (see `go.mod`; older installs fetch the right toolchain automatically) and Node.js with npm, to build the dashboard.
 
 ```sh
-make build                       # writes bin/agentpulse
-bin/agentpulse install claude    # registers hooks in ~/.claude/settings.json
+make build                   # writes bin/agentpulse
+bin/agentpulse install       # registers hooks with every supported agent found
 ```
 
 The hooks point at the binary's absolute path, so put it where it will stay before installing, and keep its name `agentpulse`. If you move it, run `install` again.
@@ -44,6 +44,8 @@ Usage arrives only while `serve` is running, from sessions started after the ins
 
 | Command | What it does |
 | --- | --- |
+| `install [--dry-run] [--no-usage]` | Register the hooks with every supported agent found, and set up usage export |
+| `uninstall [--dry-run]` | Remove AgentPulse's hooks from every agent's user settings |
 | `install claude [--project] [--dry-run]` | Register the hooks, in user settings or `./.claude/settings.local.json` |
 | `install claude --usage` | Also export token usage to `serve` (user settings only; restart running sessions) |
 | `serve [--port 7777] [--otlp-port 4318]` | Dashboard and telemetry receiver on 127.0.0.1 |

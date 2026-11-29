@@ -82,6 +82,20 @@ var (
 	semver      = regexp.MustCompile(`\d+\.\d+\.\d+`)
 )
 
+// Present looks for the claude command, or the directory Claude Code keeps its
+// settings in.
+func (Adapter) Present() bool {
+	if _, err := exec.LookPath("claude"); err == nil {
+		return true
+	}
+	dir, err := ConfigDir()
+	if err != nil {
+		return false
+	}
+	info, err := os.Stat(dir)
+	return err == nil && info.IsDir()
+}
+
 // Version reads the Claude Code version from the environment, if it is there.
 // Neither variable is documented for hooks.
 func (Adapter) Version(getenv func(string) string) string {

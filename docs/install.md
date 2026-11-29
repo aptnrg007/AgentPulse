@@ -41,10 +41,15 @@ make build        # writes bin/agentpulse
 Put the binary where it will stay, keep its name `agentpulse`, and:
 
 ```sh
-agentpulse install claude --dry-run   # see the change to your settings
-agentpulse install claude --usage     # --usage also exports token usage
+agentpulse install --dry-run   # see the changes to your settings
+agentpulse install             # every supported agent found, with usage export
 agentpulse doctor
 ```
+
+Only Claude Code is supported so far. `--no-usage` leaves token usage off. If
+your settings already send telemetry somewhere else, only the hooks are added.
+`agentpulse install claude` does one agent, without usage unless you add
+`--usage`.
 
 Restart running Claude Code sessions to send usage. Usage is received only while
 `agentpulse serve` runs. Read [privacy.md](privacy.md) before you start.
@@ -62,7 +67,7 @@ would keep spooling.
 ## Uninstall
 
 ```sh
-agentpulse uninstall claude           # removes only AgentPulse's hooks and settings
+agentpulse uninstall                  # removes only AgentPulse's hooks and settings
 rm ~/.local/bin/agentpulse
 ```
 

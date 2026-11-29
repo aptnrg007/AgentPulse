@@ -113,3 +113,64 @@ func TestInstallUsage(t *testing.T) {
 		t.Errorf("--usage --project: %v", err)
 	}
 }
+
+// One command registers every agent that is there, and sets up its usage.
+func TestInstallAll(t *testing.T) {
+	userFile, _ := sandbox(t)
+	t.Setenv("PATH", "")
+
+	cmd := New()
+	out := &strings.Builder{}
+	cmd.SetOut(out)
+	cmd.SetErr(out)
+	cmd.SetArgs([]string{"install"})
+	if err := cmd.ExecuteContext(t.Context()); err == nil || !strings.Contains(err.Error(), "no supported agent") {
+		t.Fatalf("with no agent: %v\n%s", err, out)
+	}
+	if exists(userFile) {
+		t.Fatal("registered an agent that is not there")
+	}
+
+	write(t, userFile, "{\n  \"model\": \"opus\"\n}\n", 0o600) // Claude's directory now exists
+	original := "{\n  \"model\": \"opus\"\n}\n"
+	read := func() string {
+		data, err := os.ReadFile(userFile)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(data)
+	}
+	if out := execute(t, "install", "--dry-run"); !strings.Contains(out, "+++ ") || read() != original {
+		t.Errorf("dry run: %s", out)
+	}
+	if out := execute(t, "install"); !strings.Contains(out, "installed in "+userFile) ||
+		!strings.Contains(out, "Restart running Claude Code sessions") {
+		t.Errorf("install: %s", out)
+	}
+	if got := read(); !strings.Contains(got, `"hooks"`) || !strings.Contains(got, "OTEL_EXPORTER_OTLP_LOGS_ENDPOINT") {
+		t.Errorf("settings: %s", got)
+	}
+	if out := execute(t, "uninstall"); !strings.Contains(out, "removed from "+userFile) || read() != original {
+		t.Errorf("uninstall: %s\n%s", out, read())
+	}
+	if out := execute(t, "install", "--no-usage"); strings.Contains(out, "Restart") || strings.Contains(read(), "OTEL_") {
+		t.Errorf("--no-usage: %s\n%s", out, read())
+	}
+}
+
+// Telemetry the user already sends elsewhere is left alone: only hooks go in.
+func TestInstallAllKeepsExistingTelemetry(t *testing.T) {
+	userFile, projectFile := sandbox(t)
+	write(t, userFile, `{"env":{"OTEL_EXPORTER_OTLP_LOGS_ENDPOINT":"http://collector.example/v1/logs"}}`, 0o600)
+	out := execute(t, "install")
+	data, err := os.ReadFile(userFile)
+	if err != nil || !strings.Contains(out, "usage not set up") || !strings.Contains(string(data), `"hooks"`) ||
+		!strings.Contains(string(data), "collector.example") || strings.Contains(string(data), "OTEL_LOGS_EXPORTER") {
+		t.Fatalf("%v\n%s\n%s", err, out, data)
+	}
+
+	execute(t, "install", "claude", "--project")
+	if out := execute(t, "uninstall"); !strings.Contains(out, "still installed in "+projectFile) {
+		t.Errorf("uninstall: %s", out)
+	}
+}

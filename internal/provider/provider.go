@@ -19,6 +19,8 @@ type Provider interface {
 	Command() string
 	// Name is what people call it.
 	Name() string
+	// Present reports whether the agent appears to be on this machine.
+	Present() bool
 
 	// Capabilities declares what this version of the agent reports, in the
 	// order of CapabilityNames. An empty version means the newest tested one.
