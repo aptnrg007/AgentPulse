@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/images/logo.png" alt="AgentPulse logo" width="640">
+</p>
+
 # AgentPulse
 
 Local-first observability, analytics, and security monitoring for AI coding assistants. Track usage, execution activity, costs, and security risks. Claude Code is the first provider.
