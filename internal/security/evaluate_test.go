@@ -34,7 +34,7 @@ func evaluate(t *testing.T, hook, tool string, input map[string]any, response an
 	if err != nil {
 		t.Fatal(err)
 	}
-	in := Capture(ev)
+	in := Capture(ev, claude.Adapter{}.FileInput)
 	privacy.Apply(&ev, privacy.Policy{ScanBytes: 1 << 16})
 	ev.Findings = engine(t).Findings(ev, in, testContext)
 	encoded, err := json.Marshal(ev)
@@ -131,11 +131,11 @@ func TestFingerprints(t *testing.T) {
 		t.Errorf("a call's start and end differ: %v %v", ids(started.Findings), ids(completed.Findings))
 	}
 	// A rescan sees the stored event, not the raw input.
-	again := engine(t).Findings(started, Capture(started), testContext)
+	again := engine(t).Findings(started, Capture(started, claude.Adapter{}.FileInput), testContext)
 	if !slices.Equal(ids(again), ids(started.Findings)) {
 		t.Errorf("rescan: %v, live %v", ids(again), ids(started.Findings))
 	}
-	other := engine(t).Findings(started, Capture(started), Context{Key: []byte(strings.Repeat("x", 32))})
+	other := engine(t).Findings(started, Capture(started, claude.Adapter{}.FileInput), Context{Key: []byte(strings.Repeat("x", 32))})
 	if slices.Equal(ids(other), ids(again)) {
 		t.Error("the fingerprint does not depend on the key")
 	}

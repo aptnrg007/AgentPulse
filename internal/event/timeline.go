@@ -126,6 +126,8 @@ func hidden(e Envelope) bool {
 		return e.data("decision") == "accept" && e.data("decision_source") == "config"
 	case AgentStopped:
 		return e.Correlation.AgentType == ""
+	case ModelRequested, ModelCompleted:
+		return true // shown as usage
 	}
 	return false
 }

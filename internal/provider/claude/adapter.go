@@ -79,6 +79,25 @@ func (Adapter) Foreign(payload []byte, getenv func(string) string) bool {
 
 func (Adapter) Salvage(head, tail []byte) ([]byte, error) { return Salvage(head, tail) }
 
+// FileInput reads what Write, Edit, MultiEdit and NotebookEdit put in a file.
+func (Adapter) FileInput(_ string, input json.RawMessage) (paths, written []string) {
+	var in struct {
+		Content   string `json:"content"`
+		NewString string `json:"new_string"`
+		NewSource string `json:"new_source"`
+		Edits     []struct {
+			NewString string `json:"new_string"`
+		} `json:"edits"`
+	}
+	// A field of the wrong type only loses that field.
+	_ = json.Unmarshal(input, &in)
+	texts := []string{in.Content, in.NewString, in.NewSource}
+	for _, edit := range in.Edits {
+		texts = append(texts, edit.NewString)
+	}
+	return nil, slices.DeleteFunc(texts, func(s string) bool { return s == "" })
+}
+
 var (
 	versionName = regexp.MustCompile(`^\d+\.\d+\.\d+$`)
 	aiAgent     = regexp.MustCompile(`^claude-code_(\d+)-(\d+)-(\d+)_`)

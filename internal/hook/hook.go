@@ -249,7 +249,7 @@ func (h *handler) read(stdin io.Reader) (event.Envelope, error) {
 		}
 	}
 	// The rules look at the input as it was; what they keep is redacted.
-	input := security.Capture(e)
+	input := security.Capture(e, h.provider.FileInput)
 	privacy.Apply(&e, privacy.Policy{
 		Prompts:    h.cfg.Capture.Prompts,
 		ToolInputs: h.cfg.Capture.ToolInputs,

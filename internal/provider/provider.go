@@ -5,6 +5,7 @@ package provider
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 
 	"github.com/aptnrg007/AgentPulse/internal/event"
@@ -37,6 +38,9 @@ type Provider interface {
 	Foreign(payload []byte, getenv func(string) string) bool
 	// Salvage rebuilds a payload too large to keep, from its ends.
 	Salvage(head, tail []byte) ([]byte, error)
+	// FileInput reads from a file tool's input any paths besides the event's
+	// target, and the text being written, for the security rules.
+	FileInput(toolName string, input json.RawMessage) (paths, written []string)
 	// Version is the agent's version, if its hook environment says.
 	Version(getenv func(string) string) string
 
