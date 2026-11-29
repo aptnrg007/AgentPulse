@@ -139,17 +139,18 @@ func (s *Store) ListAPIRequests(ctx context.Context, since time.Time, sessionID 
 
 // Coverage counts the sessions active since a time with and without usage data.
 // A session known only from telemetry counts as having it.
-func (s *Store) Coverage(ctx context.Context, since time.Time) (usage.Coverage, error) {
+func (s *Store) Coverage(ctx context.Context, since time.Time, provider string) (usage.Coverage, error) {
 	var from int64
 	if !since.IsZero() {
 		from = since.UnixMilli()
 	}
 	var c usage.Coverage
 	err := s.db.QueryRowContext(ctx, `
-		WITH used AS (SELECT DISTINCT session_id AS id FROM api_requests WHERE ts >= ?1),
-		recorded AS (SELECT id FROM sessions WHERE last_event_at >= ?1)
+		WITH used AS (SELECT DISTINCT session_id AS id FROM api_requests
+			WHERE ts >= ?1 AND (?2 = '' OR provider = ?2)),
+		recorded AS (SELECT id FROM sessions WHERE last_event_at >= ?1 AND (?2 = '' OR provider = ?2))
 		SELECT (SELECT count(*) FROM used),
-			(SELECT count(*) FROM recorded WHERE id NOT IN (SELECT id FROM used))`, from).
+			(SELECT count(*) FROM recorded WHERE id NOT IN (SELECT id FROM used))`, from, provider).
 		Scan(&c.SessionsWithUsage, &c.SessionsWithoutUsage)
 	if err != nil {
 		return c, fmt.Errorf("count coverage: %w", err)

@@ -338,6 +338,9 @@ numbers, and must become optional if Grok leaves one out.
 Provider filter and badges, comparison, usage by provider and model. A value a
 provider does not report shows as "not reported", never 0.
 
+- [x] **P6.1** Agent filter (API, CLI, header), comparison API and page, usage by agent and model, one estimate figure that says what it is made of, a `tool_outcomes` capability.
+- [ ] **P6.2** The user checks the pages in a browser. The Search page has no agent filter yet.
+
 ## P7 — Docs, e2e, release
 
 Per-provider docs and `make e2e PROVIDER=…`; the user tags v0.2.0.

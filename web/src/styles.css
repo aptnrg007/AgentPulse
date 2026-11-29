@@ -81,3 +81,14 @@ td.wrap { white-space: normal; overflow-wrap: anywhere; min-width: 260px; }
 button.action { font: inherit; color: inherit; background: var(--surface-1); border: 1px solid var(--line); border-radius: 6px; padding: 5px 12px; cursor: pointer; }
 h3 { font-size: 13px; margin: 16px 0 6px; }
 tr.focused > td { background: rgba(37, 125, 224, 0.16); }
+
+.badge {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  white-space: nowrap;
+}

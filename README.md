@@ -31,7 +31,9 @@ bin/agentpulse install claude --usage   # export token usage to AgentPulse
 bin/agentpulse serve                    # prints the URL to open
 ```
 
-Usage arrives only while `serve` is running, from sessions started after the install. Costs are shown as estimates, never as billing: Claude Code's own figure, and one priced from a table you can override in `~/.agentpulse/pricing.json`:
+With more than one agent recorded, the dashboard can filter by agent, and its **Agents** page compares them. What an agent does not report is shown as "not reported", never as zero.
+
+Claude Code's usage arrives only while `serve` is running, from sessions started after the install; Codex reports it through its hooks. Costs are shown as estimates, never as billing: the agent's own figure where it gives one, and one priced from a table you can override in `~/.agentpulse/pricing.json`:
 
 ```json
 { "claude-example-1": { "input": 1, "output": 5, "cache_read": 0.1, "cache_write_5m": 1.25, "cache_write_1h": 2,
@@ -50,7 +52,7 @@ Usage arrives only while `serve` is running, from sessions started after the ins
 | `install claude --usage` | Also export token usage to `serve` (user settings only; restart running sessions) |
 | `serve [--port 7777] [--otlp-port 4318]` | Dashboard and telemetry receiver on 127.0.0.1 |
 | `uninstall claude [--project] [--dry-run]` | Remove only AgentPulse's hooks |
-| `sessions list [--project] [--since 7d] [--limit 20] [--json]` | Sessions, most recent first |
+| `sessions list [--project] [--provider claude\|codex] [--since 7d] [--limit 20] [--json]` | Sessions, most recent first |
 | `sessions show <id> [--json]` | One session and its timeline |
 | `sessions export <id> [-o file]` | A session's events as JSON Lines |
 | `sessions delete <id>` | Delete one session |

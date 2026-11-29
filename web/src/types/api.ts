@@ -85,16 +85,20 @@ export interface Totals {
   cache_write_tokens: number;
   reported_estimate_usd: number;
   table_estimate_usd: number;
+  estimate_usd: number;
+  requests_without_estimate: number;
   requests_without_reported_estimate: number;
   requests_without_table_price: number;
 }
 
 export interface Group extends Totals {
+  provider?: string;
   key: string;
   label?: string;
 }
 
 export interface Report {
+  by_provider: Group[];
   total: Totals;
   by_day: Group[];
   by_week: Group[];
@@ -243,4 +247,16 @@ export interface SettingsResponse {
   notices: boolean;
   policy_agents: string[];
   warning?: string;
+}
+
+export interface AgentSummary {
+  info: ProvidersResponse["providers"][number];
+  activity: Overview["activity"];
+  usage: Totals;
+  findings: number;
+}
+
+export interface AgentsResponse {
+  days: number;
+  agents: AgentSummary[];
 }

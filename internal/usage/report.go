@@ -19,13 +19,18 @@ type Totals struct {
 	OutputTokens     int64 `json:"output_tokens"`
 	CacheReadTokens  int64 `json:"cache_read_tokens"`
 	CacheWriteTokens int64 `json:"cache_write_tokens"`
-	// ReportedUSD sums Claude Code's own estimate.
+	// ReportedUSD sums the agents' own estimates. Not every agent gives one.
 	ReportedUSD float64 `json:"reported_estimate_usd"`
 	// TableUSD prices the tokens from the pricing table.
 	TableUSD float64 `json:"table_estimate_usd"`
+	// EstimateUSD takes each request's reported estimate, or else its table
+	// price, so that agents can be added up.
+	EstimateUSD float64 `json:"estimate_usd"`
 	// Requests that a figure leaves out.
 	Unreported int `json:"requests_without_reported_estimate"`
 	Unpriced   int `json:"requests_without_table_price"`
+	// Unestimated have neither, and are missing from EstimateUSD.
+	Unestimated int `json:"requests_without_estimate"`
 }
 
 func (t *Totals) add(r Row, table Table) {
@@ -34,15 +39,22 @@ func (t *Totals) add(r Row, table Table) {
 	t.OutputTokens += r.OutputTokens
 	t.CacheReadTokens += r.CacheReadTokens
 	t.CacheWriteTokens += r.CacheWriteTokens
-	if r.ReportedCostUSD != nil {
-		t.ReportedUSD += *r.ReportedCostUSD
-	} else {
-		t.Unreported++
-	}
-	if cost, ok := table.Estimate(r.APIRequest); ok {
+	cost, priced := table.Estimate(r.APIRequest)
+	if priced {
 		t.TableUSD += cost
 	} else {
 		t.Unpriced++
+	}
+	switch {
+	case r.ReportedCostUSD != nil:
+		t.ReportedUSD += *r.ReportedCostUSD
+		t.EstimateUSD += *r.ReportedCostUSD
+	case priced:
+		t.Unreported++
+		t.EstimateUSD += cost
+	default:
+		t.Unreported++
+		t.Unestimated++
 	}
 }
 
@@ -52,6 +64,8 @@ type Group struct {
 	Key string `json:"key"`
 	// Label is a name to show, when the key is not one.
 	Label string `json:"label,omitempty"`
+	// Provider is the agent, when all the group's requests are from one.
+	Provider string `json:"provider,omitempty"`
 	Totals
 }
 
@@ -63,6 +77,8 @@ type Report struct {
 	ByModel   []Group `json:"by_model"`
 	ByProject []Group `json:"by_project"`
 	BySession []Group `json:"by_session"`
+	// ByProvider is keyed by agent.
+	ByProvider []Group `json:"by_provider"`
 }
 
 type grouping map[string]*Group
@@ -70,8 +86,10 @@ type grouping map[string]*Group
 func (g grouping) add(key, label string, r Row, table Table) {
 	group, ok := g[key]
 	if !ok {
-		group = &Group{Key: key, Label: label}
+		group = &Group{Key: key, Label: label, Provider: r.Provider()}
 		g[key] = group
+	} else if group.Provider != r.Provider() {
+		group.Provider = ""
 	}
 	group.add(r, table)
 }
@@ -89,6 +107,7 @@ func (g grouping) sorted(order func(a, b Group) int) []Group {
 func Summarize(rows []Row, table Table, zone *time.Location) Report {
 	var total Totals
 	days, weeks, models, projects, sessions := grouping{}, grouping{}, grouping{}, grouping{}, grouping{}
+	providers := grouping{}
 	for _, r := range rows {
 		total.add(r, table)
 		local := r.Time.In(zone)
@@ -98,12 +117,14 @@ func Summarize(rows []Row, table Table, zone *time.Location) Report {
 		models.add(r.Model, "", r, table)
 		projects.add(r.ProjectID, r.Project, r, table)
 		sessions.add(r.SessionID, r.Project, r, table)
+		providers.add(r.Provider(), "", r, table)
 	}
 	byKey := func(a, b Group) int { return cmp.Compare(a.Key, b.Key) }
-	biggest := func(a, b Group) int { return cmp.Compare(b.ReportedUSD, a.ReportedUSD) }
+	biggest := func(a, b Group) int { return cmp.Compare(b.EstimateUSD, a.EstimateUSD) }
 	return Report{
 		Total: total, ByDay: days.sorted(byKey), ByWeek: weeks.sorted(byKey),
 		ByModel: models.sorted(biggest), ByProject: projects.sorted(biggest), BySession: sessions.sorted(biggest),
+		ByProvider: providers.sorted(biggest),
 	}
 }
 

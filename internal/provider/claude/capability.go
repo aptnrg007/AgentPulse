@@ -12,6 +12,7 @@ func (Adapter) Capabilities(string) []provider.Capability {
 		yes(provider.Prompts, ""),
 		yes(provider.ToolEvents, ""),
 		yes(provider.ToolOutput, "scanned for secrets, never stored"),
+		yes(provider.ToolOutcomes, ""),
 		yes(provider.FileOperations, ""),
 		yes(provider.PermissionRequests, ""),
 		{Name: provider.PermissionDecisions, Support: provider.Partial,

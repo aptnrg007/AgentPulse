@@ -16,6 +16,7 @@ const (
 	Prompts             = "prompts"
 	ToolEvents          = "tool_events"
 	ToolOutput          = "tool_output"
+	ToolOutcomes        = "tool_outcomes"
 	FileOperations      = "file_operations"
 	PermissionRequests  = "permission_requests"
 	PermissionDecisions = "permission_decisions"
@@ -30,7 +31,7 @@ const (
 
 // CapabilityNames lists them in the order they are shown.
 var CapabilityNames = []string{
-	Prompts, ToolEvents, ToolOutput, FileOperations, PermissionRequests, PermissionDecisions,
+	Prompts, ToolEvents, ToolOutput, ToolOutcomes, FileOperations, PermissionRequests, PermissionDecisions,
 	ModelEvents, TokenUsage, ReportedCost, Subagents, SessionEnd, Compaction, PromptBlocking,
 }
 

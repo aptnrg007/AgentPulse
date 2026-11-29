@@ -80,7 +80,7 @@ func TestAPIRequestsAndCoverage(t *testing.T) {
 		base.Add(50 * time.Second):   {SessionsWithoutUsage: 1},
 		base.Add(1000 * time.Second): {},
 	} {
-		if got, err := s.Coverage(ctx, since); err != nil || got != want {
+		if got, err := s.Coverage(ctx, since, ""); err != nil || got != want {
 			t.Errorf("since %v: %+v %v, want %+v", since, got, err, want)
 		}
 	}

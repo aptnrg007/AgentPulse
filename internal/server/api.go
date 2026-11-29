@@ -96,6 +96,16 @@ type (
 		Workstation   *store.Workstation   `json:"workstation"`
 		Installations []store.Installation `json:"installations"`
 	}
+	agentSummary struct {
+		Info     provider.Info  `json:"info"`
+		Activity store.Activity `json:"activity"`
+		Usage    usage.Totals   `json:"usage"`
+		Findings int            `json:"findings"`
+	}
+	agentsResponse struct {
+		Days   int            `json:"days"`
+		Agents []agentSummary `json:"agents"`
+	}
 	providersResponse struct {
 		Providers []provider.Info `json:"providers"`
 	}
@@ -112,6 +122,47 @@ func (a *API) workstation(r *http.Request) (any, error) {
 	}
 	out.Installations, err = a.DB.Installations(r.Context())
 	return out, err
+}
+
+// providerParam reads ?provider=, an agent's ID; "" means all.
+func providerParam(r *http.Request) (string, error) {
+	v := r.URL.Query().Get("provider")
+	if v == "" || slices.ContainsFunc(registry.All(), func(p provider.Provider) bool { return p.ID() == v }) {
+		return v, nil
+	}
+	return "", badRequest("unknown provider")
+}
+
+// agents compares what each agent did over a period. What an agent does not
+// report is left to its capabilities to say, never shown as nothing.
+func (a *API) agents(r *http.Request) (any, error) {
+	days, since, err := a.period(r)
+	if err != nil {
+		return nil, err
+	}
+	ctx := r.Context()
+	report, _, _, err := a.report(ctx, since, "", "")
+	if err != nil {
+		return nil, err
+	}
+	findings, err := a.DB.FindingCounts(ctx, since)
+	if err != nil {
+		return nil, err
+	}
+	out := agentsResponse{Days: days, Agents: []agentSummary{}}
+	for _, p := range registry.All() {
+		s := agentSummary{Info: provider.Describe(p), Findings: findings[p.ID()]}
+		if s.Activity, err = a.DB.Activity(ctx, since, p.ID()); err != nil {
+			return nil, err
+		}
+		for _, g := range report.ByProvider {
+			if g.Key == p.ID() {
+				s.Usage = g.Totals
+			}
+		}
+		out.Agents = append(out.Agents, s)
+	}
+	return out, nil
 }
 
 // providers is what each supported agent reports.
@@ -177,6 +228,7 @@ func (a *API) register(mux *http.ServeMux) {
 	handle("/api/workstation", a.workstation)
 	handle("/api/settings", a.settings)
 	mux.HandleFunc("POST /api/settings", a.saveSettings)
+	handle("/api/agents", a.agents)
 	handle("/api/providers", func(*http.Request) (any, error) { return providers(), nil })
 	mux.HandleFunc("GET /api/events/stream", a.stream)
 	handle("/api/", func(*http.Request) (any, error) { return nil, store.ErrNotFound })
@@ -204,7 +256,7 @@ func (a *API) filter() store.SessionFilter {
 	return store.SessionFilter{IdleTimeout: a.IdleTimeout, Now: a.now()}
 }
 
-func (a *API) report(ctx context.Context, since time.Time, sessionID string) (usage.Report, usage.Table, string, error) {
+func (a *API) report(ctx context.Context, since time.Time, sessionID, agent string) (usage.Report, usage.Table, string, error) {
 	// Read each time, so that edits to the override apply at once.
 	table, tableErr := usage.LoadTable(a.Home)
 	warning := ""
@@ -218,6 +270,9 @@ func (a *API) report(ctx context.Context, since time.Time, sessionID string) (us
 	if err != nil {
 		return usage.Report{}, nil, "", err
 	}
+	if agent != "" {
+		rows = slices.DeleteFunc(rows, func(r usage.Row) bool { return r.Provider() != agent })
+	}
 	return usage.Summarize(rows, table, a.zone()), table, warning, nil
 }
 
@@ -226,24 +281,28 @@ func (a *API) overview(r *http.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	ctx := r.Context()
-	out := overviewResponse{Days: days}
-	if out.Activity, err = a.DB.Activity(ctx, since); err != nil {
+	agent, err := providerParam(r)
+	if err != nil {
 		return nil, err
 	}
-	report, _, _, err := a.report(ctx, since, "")
+	ctx := r.Context()
+	out := overviewResponse{Days: days}
+	if out.Activity, err = a.DB.Activity(ctx, since, agent); err != nil {
+		return nil, err
+	}
+	report, _, _, err := a.report(ctx, since, "", agent)
 	if err != nil {
 		return nil, err
 	}
 	out.Usage, out.ByDay = report.Total, report.ByDay
-	if out.Coverage, err = a.DB.Coverage(ctx, since); err != nil {
+	if out.Coverage, err = a.DB.Coverage(ctx, since, agent); err != nil {
 		return nil, err
 	}
-	if out.TopTools, err = a.DB.TopTools(ctx, since, topTools); err != nil {
+	if out.TopTools, err = a.DB.TopTools(ctx, since, topTools, agent); err != nil {
 		return nil, err
 	}
 	filter := a.filter()
-	filter.Limit = recentSessions
+	filter.Limit, filter.Provider = recentSessions, agent
 	if out.Recent, err = a.DB.ListSessions(ctx, filter); err != nil {
 		return nil, err
 	}
@@ -256,7 +315,11 @@ func (a *API) overview(r *http.Request) (any, error) {
 func (a *API) sessions(r *http.Request) (any, error) {
 	q := r.URL.Query()
 	filter := a.filter()
-	filter.Search, filter.Project, filter.Status = q.Get("q"), q.Get("project"), q.Get("status")
+	agent, err := providerParam(r)
+	if err != nil {
+		return nil, err
+	}
+	filter.Search, filter.Project, filter.Status, filter.Provider = q.Get("q"), q.Get("project"), q.Get("status"), agent
 	limit := defaultSessions
 	if v := q.Get("limit"); v != "" {
 		n, err := strconv.Atoi(v)
@@ -285,7 +348,7 @@ func (a *API) session(r *http.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	report, _, _, err := a.report(r.Context(), time.Time{}, s.ID)
+	report, _, _, err := a.report(r.Context(), time.Time{}, s.ID, "")
 	if err != nil {
 		return nil, err
 	}
@@ -354,11 +417,15 @@ func (a *API) usage(r *http.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	out := usageResponse{Days: days}
-	if out.Report, out.Prices, out.PriceWarning, err = a.report(r.Context(), since, ""); err != nil {
+	agent, err := providerParam(r)
+	if err != nil {
 		return nil, err
 	}
-	if out.Coverage, err = a.DB.Coverage(r.Context(), since); err != nil {
+	out := usageResponse{Days: days}
+	if out.Report, out.Prices, out.PriceWarning, err = a.report(r.Context(), since, "", agent); err != nil {
+		return nil, err
+	}
+	if out.Coverage, err = a.DB.Coverage(r.Context(), since, agent); err != nil {
 		return nil, err
 	}
 	return out, nil

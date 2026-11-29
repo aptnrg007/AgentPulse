@@ -53,6 +53,8 @@ type SessionFilter struct {
 	Since  time.Time
 	Status string
 	Limit  int
+	// Provider is an agent's ID.
+	Provider string
 	// IdleTimeout and Now decide which unfinished sessions are abandoned.
 	IdleTimeout time.Duration
 	Now         time.Time
@@ -91,6 +93,10 @@ func (s *Store) ListSessions(ctx context.Context, f SessionFilter) ([]Session, e
 	if f.Project != "" {
 		query += ` AND (project_name = ? OR root_path = ? OR project_id = ?)`
 		args = append(args, f.Project, f.Project, f.Project)
+	}
+	if f.Provider != "" {
+		query += ` AND provider = ?`
+		args = append(args, f.Provider)
 	}
 	if f.Search != "" {
 		query += ` AND instr(lower(id || ' ' || coalesce(project_name, '') || ' ' ||
@@ -273,7 +279,7 @@ type Activity struct {
 }
 
 // Activity counts what happened in the events since a time.
-func (s *Store) Activity(ctx context.Context, since time.Time) (Activity, error) {
+func (s *Store) Activity(ctx context.Context, since time.Time, provider string) (Activity, error) {
 	var from int64
 	if !since.IsZero() {
 		from = since.UnixMilli()
@@ -285,7 +291,7 @@ func (s *Store) Activity(ctx context.Context, since time.Time) (Activity, error)
 			coalesce(sum(kind = 'prompt.submitted' AND json_extract(body, '$.provider_data.injected') IS NULL), 0),
 			coalesce(sum(kind = 'tool.started'), 0),
 			coalesce(sum(kind IN ('tool.failed', 'turn.failed')), 0)
-		FROM events WHERE ts >= ?`, from).Scan(&a.Sessions, &a.Prompts, &a.Tools, &a.Errors)
+		FROM events WHERE ts >= ?1 AND (?2 = '' OR instr(session_id, ?2 || ':') = 1)`, from, provider).Scan(&a.Sessions, &a.Prompts, &a.Tools, &a.Errors)
 	if err != nil {
 		return a, fmt.Errorf("count activity: %w", err)
 	}
@@ -299,15 +305,16 @@ type ToolCount struct {
 }
 
 // TopTools lists the most called tools since a time.
-func (s *Store) TopTools(ctx context.Context, since time.Time, limit int) ([]ToolCount, error) {
+func (s *Store) TopTools(ctx context.Context, since time.Time, limit int, provider string) ([]ToolCount, error) {
 	var from int64
 	if !since.IsZero() {
 		from = since.UnixMilli()
 	}
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT tool_name, count(*) AS n FROM events
-		WHERE kind = 'tool.started' AND ts >= ? AND tool_name IS NOT NULL
-		GROUP BY tool_name ORDER BY n DESC, tool_name LIMIT ?`, from, limit)
+		WHERE kind = 'tool.started' AND ts >= ?1 AND tool_name IS NOT NULL
+			AND (?3 = '' OR instr(session_id, ?3 || ':') = 1)
+		GROUP BY tool_name ORDER BY n DESC, tool_name LIMIT ?2`, from, limit, provider)
 	if err != nil {
 		return nil, fmt.Errorf("count tools: %w", err)
 	}
@@ -355,4 +362,32 @@ func (s *Store) EventsAfter(ctx context.Context, seq int64, limit int) ([]Stream
 		out = append(out, e)
 	}
 	return out, rows.Err()
+}
+
+// FindingCounts is how many findings each agent has had since a time.
+func (s *Store) FindingCounts(ctx context.Context, since time.Time) (map[string]int, error) {
+	var from int64
+	if !since.IsZero() {
+		from = since.UnixMilli()
+	}
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT substr(session_id, 1, instr(session_id, ':') - 1), count(*) FROM findings
+		WHERE ts >= ? GROUP BY 1`, from)
+	if err != nil {
+		return nil, fmt.Errorf("count findings: %w", err)
+	}
+	defer rows.Close()
+	out := map[string]int{}
+	for rows.Next() {
+		var provider string
+		var n int
+		if err := rows.Scan(&provider, &n); err != nil {
+			return nil, fmt.Errorf("scan finding count: %w", err)
+		}
+		out[provider] = n
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("count findings: %w", err)
+	}
+	return out, nil
 }

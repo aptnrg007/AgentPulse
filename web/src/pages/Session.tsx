@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from "react";
+import { estimateLabel, useAgents } from "../agents";
 import { useApi } from "../api";
 import { UsageTable } from "../charts";
 import { Changes } from "../diff";
@@ -7,6 +8,7 @@ import { clock, count, duration, relative, sessionDuration, shortId, usd, when }
 import type { Row, SessionDetail, SessionEvents } from "../types/api";
 
 export function Session({ id, focus }: { id: string; focus: string }) {
+  const { name, reportsOutcomes } = useAgents();
   const detail = useApi<SessionDetail>(`/api/sessions/${encodeURIComponent(id)}`);
   const events = useApi<SessionEvents>(`/api/sessions/${encodeURIComponent(id)}/events`);
   return (
@@ -16,7 +18,7 @@ export function Session({ id, focus }: { id: string; focus: string }) {
           <>
             <h1>Session <code>{shortId(s.id)}</code> <Status status={s.status} /></h1>
             <p className="muted">
-              {s.project ?? "no project"}
+              <span className="badge">{name(s.provider)}</span> {s.project ?? "no project"}
               {s.project_root && <> · <code>{s.project_root}</code></>} · {s.model ?? "model unknown"} · started{" "}
               {when(s.started_at)}
               {s.end_reason && <> · ended: {s.end_reason}</>}
@@ -25,10 +27,10 @@ export function Session({ id, focus }: { id: string; focus: string }) {
               <Tile label="Duration" value={sessionDuration(s)} />
               <Tile label="Prompts" value={count(s.prompts)} />
               <Tile label="Tool calls" value={count(s.tools)} />
-              <Tile label="Errors" value={count(s.errors)} />
+              <Tile label="Errors" value={reportsOutcomes(s.provider) ? count(s.errors) : "not reported"} />
               <Tile label="Estimated cost"
-                value={usage.total.requests ? usd(usage.total.reported_estimate_usd) : "–"}
-                note={usage.total.requests ? "Claude Code-reported estimate" : "no usage data for this session"} />
+                value={usage.total.requests ? usd(usage.total.estimate_usd) : "–"}
+                note={usage.total.requests ? estimateLabel(usage.total) : "no usage data for this session"} />
             </div>
             {usage.total.requests > 0 && (
               <Card title="Usage by model">

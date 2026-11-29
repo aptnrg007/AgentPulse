@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useAgents } from "../agents";
 import { useApi } from "../api";
 import { Async, Card, Empty, Tile } from "../components";
 import { count, shortId, when } from "../format";
@@ -28,19 +29,22 @@ export function Security() {
   const [status, setStatus] = useState("open");
   const [severity, setSeverity] = useState("");
   const [category, setCategory] = useState("");
+  const { selected } = useAgents();
   const value = useApi<Findings>(`/api/findings?${new URLSearchParams({ status })}`);
 
   return (
     <Async value={value}>
       {(d) => {
-        const shown = d.findings.filter(
+        // A session's ID begins with its agent's.
+        const mine = d.findings.filter((f) => !selected || f.session_id.startsWith(`${selected}:`));
+        const shown = mine.filter(
           (f) => (!severity || f.severity === severity) && (!category || f.category === category),
         );
         return (
           <>
             <div className="tiles">
               {severities.map((s) => (
-                <Tile key={s} label={s} value={count(d.findings.filter((f) => f.severity === s).length)} />
+                <Tile key={s} label={s} value={count(mine.filter((f) => f.severity === s).length)} />
               ))}
             </div>
             <Card title="Findings">

@@ -329,8 +329,9 @@ func (Adapter) Capabilities(string) []provider.Capability {
 	const unseen = "documented, not yet observed"
 	return []provider.Capability{
 		yes(provider.Prompts, ""),
-		partial(provider.ToolEvents, "no success or failure is reported; hosted tools such as web search run no hooks"),
+		partial(provider.ToolEvents, "hosted tools such as web search run no hooks"),
 		yes(provider.ToolOutput, "scanned for secrets, never stored"),
+		no(provider.ToolOutcomes, "Codex does not say whether a tool succeeded"),
 		partial(provider.FileOperations, "apply_patch is read as documented; "+unseen),
 		partial(provider.PermissionRequests, unseen),
 		no(provider.PermissionDecisions, "Codex reports no decision"),

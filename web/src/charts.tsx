@@ -1,6 +1,7 @@
 // Every chart here shows one measure, in one colour, with its values also
 // available as a table.
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { noneReported } from "./agents";
 import { compact, count, localDate, usd } from "./format";
 import type { Group } from "./types/api";
 
@@ -23,7 +24,7 @@ function everyDay(groups: Group[], days: number): { day: string; cost: number; r
     // "All time" starts at the first day that has data.
     if (!days && (!first || day < first)) continue;
     const g = byKey.get(day);
-    out.push({ day, cost: g?.reported_estimate_usd ?? 0, requests: g?.requests ?? 0 });
+    out.push({ day, cost: g?.estimate_usd ?? 0, requests: g?.requests ?? 0 });
   }
   return out;
 }
@@ -37,7 +38,7 @@ export function DailyCost({ groups, days }: { groups: Group[]; days: number }) {
         <XAxis dataKey="day" tick={axis} tickLine={false} stroke="var(--line)" minTickGap={24}
           tickFormatter={(d: string) => d.slice(5)} />
         <YAxis tick={axis} tickLine={false} axisLine={false} width={64} tickFormatter={(v: number) => usd(v)} />
-        <Tooltip {...tooltip} formatter={(v) => [usd(Number(v)), "Claude Code-reported estimate"]} />
+        <Tooltip {...tooltip} formatter={(v) => [usd(Number(v)), "estimate, not billing"]} />
         <Bar dataKey="cost" fill="var(--series-1)" radius={[4, 4, 0, 0]} maxBarSize={32} isAnimationActive={false} />
       </BarChart>
     </ResponsiveContainer>
@@ -45,14 +46,14 @@ export function DailyCost({ groups, days }: { groups: Group[]; days: number }) {
 }
 
 export function CostByModel({ groups }: { groups: Group[] }) {
-  const data = groups.map((g) => ({ model: g.key || "unknown", cost: g.reported_estimate_usd }));
+  const data = groups.map((g) => ({ model: g.key || "unknown", cost: g.estimate_usd }));
   return (
     <ResponsiveContainer width="100%" height={Math.max(80, data.length * 36 + 32)}>
       <BarChart data={data} layout="vertical" margin={{ top: 0, right: 16, bottom: 0, left: 8 }}>
         <CartesianGrid horizontal={false} stroke="var(--line)" />
         <XAxis type="number" tick={axis} tickLine={false} axisLine={false} tickFormatter={(v: number) => usd(v)} />
         <YAxis type="category" dataKey="model" tick={axis} tickLine={false} stroke="var(--line)" width={170} />
-        <Tooltip {...tooltip} formatter={(v) => [usd(Number(v)), "Claude Code-reported estimate"]} />
+        <Tooltip {...tooltip} formatter={(v) => [usd(Number(v)), "estimate, not billing"]} />
         <Bar dataKey="cost" fill="var(--series-1)" radius={[0, 4, 4, 0]} maxBarSize={20} isAnimationActive={false} />
       </BarChart>
     </ResponsiveContainer>
@@ -72,7 +73,7 @@ export function UsageTable({ groups, heading, name }: {
           <tr>
             <th>{heading}</th><th className="num">Requests</th><th className="num">Input</th>
             <th className="num">Output</th><th className="num">Cache read</th><th className="num">Cache write</th>
-            <th className="num">Claude Code-reported estimate</th><th className="num">Pricing-table estimate</th>
+            <th className="num">Estimate reported by the agent</th><th className="num">Pricing-table estimate</th>
           </tr>
         </thead>
         <tbody>
@@ -84,7 +85,9 @@ export function UsageTable({ groups, heading, name }: {
               <td className="num" title={count(g.output_tokens)}>{compact(g.output_tokens)}</td>
               <td className="num" title={count(g.cache_read_tokens)}>{compact(g.cache_read_tokens)}</td>
               <td className="num" title={count(g.cache_write_tokens)}>{compact(g.cache_write_tokens)}</td>
-              <td className="num">{usd(g.reported_estimate_usd)}</td>
+              <td className="num">
+                {noneReported(g) ? <span className="muted">not reported</span> : usd(g.reported_estimate_usd)}
+              </td>
               <td className="num">
                 {usd(g.table_estimate_usd)}
                 {g.requests_without_table_price > 0 && (
