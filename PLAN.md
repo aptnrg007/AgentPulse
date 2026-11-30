@@ -319,7 +319,7 @@ Order from here: A1, A2, P3, A3, A4, then P6, P7. (P4 and P5 moved to v0.3.)
 - [x] **P3.1** Shared hook-file editing, salvage and file-input reading.
 - [x] **P3.2** Adapter, install, diagnostics and capabilities, from one recorded session (8 events) and OpenAI's schemas.
 - [x] **P3.3** Token usage into the common tables; OpenAI list prices for estimates.
-- [ ] **P3.4** A live session with the installed hooks. Partly done 2026-11-30: install, approval, the VS Code extension, shell calls and usage work; a failed command looks like a success. Still to see: an approval and denial, `apply_patch`, an interrupt, a subagent and `/compact`; correct what differs.
+- [ ] **P3.4** A live session with the installed hooks. Partly done 2026-11-30: install, approval, the VS Code extension, shell calls and usage work; a failed command looks like a success. Seen later that day, through stored events: approval, denial, `apply_patch`, interrupt, subagent, `/compact`; categories and capabilities corrected. Still to do: raw payloads as fixtures, and what a failed command sends.
 - Later: warn, block and notices for Codex.
 
 ## P6 — Dashboard
@@ -328,7 +328,7 @@ Provider filter and badges, comparison, usage by provider and model. A value a
 provider does not report shows as "not reported", never 0.
 
 - [x] **P6.1** Agent filter (API, CLI, header), comparison API and page, usage by agent and model, one estimate figure that says what it is made of, a `tool_outcomes` capability.
-- [ ] **P6.2** The user checks the pages in a browser. The Search page has no agent filter yet.
+- [ ] **P6.2** The user checks the pages in a browser. The Search page filters by agent too.
 
 ## P7 — Docs, e2e, release
 

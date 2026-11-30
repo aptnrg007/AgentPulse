@@ -36,13 +36,6 @@ under "Seen" is still only documentation.
 `reasoning_output_tokens` were 0, so whether they are also included in the input
 and output counts is unconfirmed.
 
-## Not yet seen
-
-`PermissionRequest`, `Interrupt`, `PreCompact`, `PostCompact`, `SubagentStart`,
-`SubagentStop`; a failed command; `apply_patch`; whether a hook that prints
-nothing on `Stop` causes any warning. These are handled as OpenAI's schemas
-describe them and declared `partial` in `agentpulse providers`.
-
 ## Installed hooks, live
 
 **Observed** (2026-11-30, `agentpulse install`, hooks approved with `/hooks`):
@@ -57,6 +50,28 @@ describe them and declared `partial` in `agentpulse providers`.
 - Session IDs are version 7 UUIDs: sessions started within about a minute share
   their first eight characters.
 
+A later run the same day, in the terminal client, seen through what AgentPulse
+stored (the raw payloads were not kept):
+
+- `apply_patch` added and then updated a file. Each time `PreToolUse` was
+  followed by `PermissionRequest`.
+- **Denying** the request and **pressing Esc** during a command both gave
+  `Interrupt`, and no `PostToolUse`. Nothing told them apart.
+- A subagent: tools `collaborationspawn_agent` and `collaborationwait_agent`,
+  then `SubagentStart`, its own tool calls and model requests with `agent_id`,
+  and `SubagentStop`.
+- `/compact`: `PreCompact` (`manual`), a model request of kind
+  `foreground_compaction`, `PostCompact`.
+- Web search ran the hooks, as the tool `webrun`.
+- `false` was recorded as completed, with no outcome.
+
+## Not yet seen
+
+The raw payloads of everything after the first session, so there are no fixtures
+for them, and what `tool_response` holds for a failed command; `apply_patch`
+deleting or touching several files; automatic compaction; whether a hook that
+prints nothing on `Stop` causes any warning.
+
 ## How AgentPulse records it
 
 | Codex | AgentPulse |
@@ -65,7 +80,8 @@ describe them and declared `partial` in `agentpulse providers`.
 | `PostToolUse` | `tool.completed` with **no outcome**: success is not reported |
 | `PreModelRequest`, `PostModelRequest` | `model.requested`, `model.completed`; left out of the timeline |
 | `token_usage` | stored once per request and attempt, source `hook`; `input` excludes the cached part |
-| `Interrupt` | `turn.failed`, `interrupted` |
+| `Interrupt` | `turn.failed`, `interrupted`; a denied call stays "no result" |
+| `collaboration…` tools, `webrun` | categories `agent` and `web` |
 | `apply_patch` | target is the first file; every file is checked, and added lines are scanned |
 
 Hooks go in `$CODEX_HOME/hooks.json` (default `~/.codex/`), or

@@ -68,8 +68,9 @@ func (Adapter) Foreign([]byte, func(string) string) bool { return false }
 // Version is unknown: the hook environment does not carry it.
 func (Adapter) Version(func(string) string) string { return "" }
 
-// FileInput reads an apply_patch patch. It has not been recorded yet: the
-// format is OpenAI's documented one.
+// FileInput reads an apply_patch patch, in OpenAI's documented format. Adding
+// and updating a file have been seen to work; deleting and several files at once
+// have not.
 func (Adapter) FileInput(_ string, input json.RawMessage) (paths, written []string) {
 	var in struct {
 		Command string `json:"command"`
@@ -326,21 +327,20 @@ func (Adapter) Capabilities(string) []provider.Capability {
 	no := func(name, note string) provider.Capability {
 		return provider.Capability{Name: name, Support: provider.No, Note: note}
 	}
-	const unseen = "documented, not yet observed"
 	return []provider.Capability{
 		yes(provider.Prompts, ""),
-		partial(provider.ToolEvents, "hosted tools such as web search run no hooks"),
+		partial(provider.ToolEvents, "web search was recorded; other hosted tools may run no hooks"),
 		yes(provider.ToolOutput, "scanned for secrets, never stored"),
 		no(provider.ToolOutcomes, "Codex does not say whether a tool succeeded"),
-		partial(provider.FileOperations, "apply_patch is read as documented; "+unseen),
-		partial(provider.PermissionRequests, unseen),
-		no(provider.PermissionDecisions, "Codex reports no decision"),
+		yes(provider.FileOperations, "apply_patch"),
+		yes(provider.PermissionRequests, ""),
+		no(provider.PermissionDecisions, "a denial arrives as an interrupt, like pressing Esc"),
 		yes(provider.ModelEvents, ""),
 		yes(provider.TokenUsage, "from the hooks; nothing to set up"),
 		no(provider.ReportedCost, "Codex reports no cost; an estimate needs the model in the price table"),
-		partial(provider.Subagents, unseen),
+		yes(provider.Subagents, ""),
 		yes(provider.SessionEnd, "when Codex closes, or after 30 idle minutes"),
-		partial(provider.Compaction, unseen),
+		yes(provider.Compaction, "manual compaction seen"),
 		no(provider.PromptBlocking, "not built yet"),
 	}
 }

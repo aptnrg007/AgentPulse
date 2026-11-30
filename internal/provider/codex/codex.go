@@ -80,7 +80,12 @@ var kinds = map[string]event.Kind{
 var categories = map[string]event.Category{
 	"Bash": event.Shell, "apply_patch": event.FileWrite,
 	"update_plan": event.Task, "spawn_agent": event.Agent, "Agent": event.Agent,
+	"webrun": event.Web, // web search
 }
+
+// collaboration starts the names of the tools that run subagents, such as
+// "collaborationspawn_agent".
+const collaboration = "collaboration"
 
 // Normalize turns one hook payload into an envelope. It is pure.
 //
@@ -226,6 +231,9 @@ func tool(p payload) *event.Tool {
 	t := &event.Tool{Name: p.ToolName, Category: categories[p.ToolName]}
 	if t.Name == "" {
 		t.Name = "unknown"
+	}
+	if strings.HasPrefix(t.Name, collaboration) {
+		t.Category = event.Agent
 	}
 	// A field of the wrong type only loses the target.
 	var in struct {

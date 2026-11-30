@@ -118,6 +118,10 @@ func TestNormalize(t *testing.T) {
 	}{
 		{"patch", `{"hook_event_name":"PreToolUse","tool_name":"apply_patch","tool_use_id":"t","tool_input":` + string(quoted) + `}`,
 			event.ToolStarted, event.FileWrite, "notes.txt"},
+		{"web search", `{"hook_event_name":"PreToolUse","tool_name":"webrun","tool_use_id":"t"}`,
+			event.ToolStarted, event.Web, ""},
+		{"subagent tool", `{"hook_event_name":"PreToolUse","tool_name":"collaborationspawn_agent","tool_use_id":"t"}`,
+			event.ToolStarted, event.Agent, ""},
 		{"mcp", `{"hook_event_name":"PreToolUse","tool_name":"mcp__fs__read","tool_use_id":"t"}`,
 			event.ToolStarted, event.MCP, "fs/read"},
 		{"other tool", `{"hook_event_name":"PostToolUse","tool_name":"view_image","tool_use_id":"t","tool_input":{"path":"/x"}}`,
