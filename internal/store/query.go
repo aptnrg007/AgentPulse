@@ -53,6 +53,9 @@ type SessionFilter struct {
 	Since  time.Time
 	Status string
 	Limit  int
+	// HideEmpty leaves out sessions in which nothing happened: no events but
+	// their start and end, and no usage. Reloading an editor makes such ones.
+	HideEmpty bool
 	// Provider is an agent's ID.
 	Provider string
 	// IdleTimeout and Now decide which unfinished sessions are abandoned.
@@ -84,7 +87,7 @@ const sessionQuery = `
 				ORDER BY a.ts DESC LIMIT 1)) AS model,
 			s.cwd, s.transcript_path, s.git_root, s.git_head_start, s.git_head_end,
 			s.prompt_count, s.tool_count, s.error_count
-		FROM sessions s LEFT JOIN projects p ON p.id = s.project_id)`
+		FROM sessions s LEFT JOIN projects p ON p.id = s.project_id) AS listed`
 
 // ListSessions returns matching sessions, most recently active first.
 func (s *Store) ListSessions(ctx context.Context, f SessionFilter) ([]Session, error) {
@@ -93,6 +96,11 @@ func (s *Store) ListSessions(ctx context.Context, f SessionFilter) ([]Session, e
 	if f.Project != "" {
 		query += ` AND (project_name = ? OR root_path = ? OR project_id = ?)`
 		args = append(args, f.Project, f.Project, f.Project)
+	}
+	if f.HideEmpty {
+		query += ` AND (EXISTS (SELECT 1 FROM events e WHERE e.session_id = listed.id
+				AND e.kind NOT IN ('session.started', 'session.ended'))
+			OR EXISTS (SELECT 1 FROM api_requests r WHERE r.session_id = listed.id))`
 	}
 	if f.Provider != "" {
 		query += ` AND provider = ?`
@@ -287,7 +295,13 @@ func (s *Store) Activity(ctx context.Context, since time.Time, provider string) 
 	var a Activity
 	// Events, not session counters: a long session may predate the period.
 	err := s.db.QueryRowContext(ctx, `
-		SELECT count(DISTINCT session_id),
+		SELECT (SELECT count(*) FROM (
+				-- Sessions in which something happened: UNION counts each once.
+				SELECT session_id FROM events WHERE ts >= ?1 AND kind NOT IN ('session.started', 'session.ended')
+					AND (?2 = '' OR instr(session_id, ?2 || ':') = 1)
+				UNION
+				SELECT session_id FROM api_requests WHERE ts >= ?1 AND (?2 = '' OR provider = ?2)
+					AND session_id IN (SELECT id FROM sessions))),
 			coalesce(sum(kind = 'prompt.submitted' AND json_extract(body, '$.provider_data.injected') IS NULL), 0),
 			coalesce(sum(kind = 'tool.started'), 0),
 			coalesce(sum(kind IN ('tool.failed', 'turn.failed')), 0)

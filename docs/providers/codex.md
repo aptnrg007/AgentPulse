@@ -43,6 +43,20 @@ and output counts is unconfirmed.
 nothing on `Stop` causes any warning. These are handled as OpenAI's schemas
 describe them and declared `partial` in `agentpulse providers`.
 
+## Installed hooks, live
+
+**Observed** (2026-11-30, `agentpulse install`, hooks approved with `/hooks`):
+
+- The VS Code extension (`openai.chatgpt` 26.1120.50957, client `codex_vscode`)
+  runs the hooks in `~/.codex/hooks.json`: sessions, prompts, `Bash` calls, model
+  requests with token usage, and `Stop`.
+- A command that failed (`echo hello && false`) was recorded as completed, with
+  nothing to tell it apart. What the hook's `tool_response` held was not kept.
+- Opening `codex` and quitting without a prompt gave a `SessionEnd` and no
+  `SessionStart`.
+- Session IDs are version 7 UUIDs: sessions started within about a minute share
+  their first eight characters.
+
 ## How AgentPulse records it
 
 | Codex | AgentPulse |

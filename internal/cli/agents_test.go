@@ -31,3 +31,19 @@ func TestSessionRowsAcrossAgents(t *testing.T) {
 		t.Error("accepted an unknown agent")
 	}
 }
+
+// Codex IDs start with the time, so sessions started close together need more
+// than eight characters to be told apart.
+func TestShortID(t *testing.T) {
+	for id, want := range map[string]string{
+		"codex:01a22d53-772f-7762-8f1f-fa517df4ab1b":       "01a22d53-772f",
+		"codex:01a22d53-c699-71d0-85eb-cd434af4843f":       "01a22d53-c699",
+		"claude_code:09498356-6270-4fb6-8cb7-b3f007a43faf": "09498356",
+		"claude_code:aaaaaaaa-1111-2222-3333-444444444444": "aaaaaaaa",
+		"claude_code:s": "s",
+	} {
+		if got := shortID(id); got != want {
+			t.Errorf("shortID(%q) = %q, want %q", id, got, want)
+		}
+	}
+}

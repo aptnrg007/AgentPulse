@@ -302,7 +302,7 @@ func (a *API) overview(r *http.Request) (any, error) {
 		return nil, err
 	}
 	filter := a.filter()
-	filter.Limit, filter.Provider = recentSessions, agent
+	filter.Limit, filter.Provider, filter.HideEmpty = recentSessions, agent, true
 	if out.Recent, err = a.DB.ListSessions(ctx, filter); err != nil {
 		return nil, err
 	}
@@ -320,6 +320,7 @@ func (a *API) sessions(r *http.Request) (any, error) {
 		return nil, err
 	}
 	filter.Search, filter.Project, filter.Status, filter.Provider = q.Get("q"), q.Get("project"), q.Get("status"), agent
+	filter.HideEmpty = q.Get("all") != "1"
 	limit := defaultSessions
 	if v := q.Get("limit"); v != "" {
 		n, err := strconv.Atoi(v)

@@ -354,3 +354,18 @@ The hook prints `{"systemMessage":…}` for `PreToolUse` and `UserPromptSubmit`.
 **Not yet observed for `PreToolUse`:** that the message is shown, and that the
 permission prompt appears exactly as without it. `UserPromptSubmit` is the same
 reply as the prompt policy's warning, seen above.
+
+## VS Code extension
+
+**Observed** (2026-11-30, extension 2.1.332 in a WSL window, hooks from
+`~/.claude/settings.json` as written by `install`):
+
+- Sessions, prompts, `Bash` calls with durations, a failed call
+  (`exit code 1`) and `Stop` were recorded. The transcript names the client
+  `claude-vscode`.
+- With `serve` running, telemetry delivered token usage, cost and tool
+  decisions. Before it was running, none arrived.
+- A session with only a start and an end, under a second long, appeared around
+  a window reload. That the reload caused it is an inference.
+
+Not tested: file edits, permission prompts answered by hand, subagents.

@@ -21,8 +21,14 @@ import (
 // shortID is enough of a session ID to type back to `sessions show`.
 func shortID(id string) string {
 	_, rest, _ := strings.Cut(id, ":")
-	if len(rest) > 8 {
-		rest = rest[:8]
+	n := 8
+	// A version 7 UUID, as Codex uses, begins with the time: eight characters
+	// are the same for a minute. Thirteen are the whole timestamp.
+	if len(rest) == 36 && rest[8] == '-' && rest[13] == '-' && rest[14] == '7' {
+		n = 13
+	}
+	if len(rest) > n {
+		rest = rest[:n]
 	}
 	return printable(rest, 0)
 }
@@ -53,7 +59,7 @@ func sessionsCmd() *cobra.Command {
 func sessionsListCmd() *cobra.Command {
 	var project, since, agent string
 	var limit int
-	var asJSONFlag bool
+	var asJSONFlag, all bool
 	cmd := &cobra.Command{
 		Use:   "list",
 		Short: "List sessions, most recent first",
@@ -70,6 +76,7 @@ func sessionsListCmd() *cobra.Command {
 			defer a.db.Close()
 			filter := a.sessionFilter()
 			filter.Project, filter.Since, filter.Limit = project, from, limit
+			filter.HideEmpty = !all
 			if agent != "" {
 				if filter.Provider, err = providerID(agent); err != nil {
 					return err
@@ -98,6 +105,7 @@ func sessionsListCmd() *cobra.Command {
 	cmd.Flags().IntVar(&limit, "limit", 20, "most sessions to show, 0 for all")
 	cmd.Flags().StringVar(&agent, "provider", "", "only this agent, e.g. claude or codex")
 	cmd.Flags().BoolVar(&asJSONFlag, "json", false, "print JSON")
+	cmd.Flags().BoolVar(&all, "all", false, "also sessions in which nothing happened")
 	return cmd
 }
 

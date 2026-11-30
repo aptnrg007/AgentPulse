@@ -56,7 +56,7 @@ Claude Code's usage arrives only while `serve` is running, from sessions started
 | `install claude --usage` | Also export token usage to `serve` (user settings only; restart running sessions) |
 | `serve [--port 7777] [--otlp-port 4318]` | Dashboard and telemetry receiver on 127.0.0.1 |
 | `uninstall claude [--project] [--dry-run]` | Remove only AgentPulse's hooks |
-| `sessions list [--project] [--provider claude\|codex] [--since 7d] [--limit 20] [--json]` | Sessions, most recent first |
+| `sessions list [--project] [--provider claude\|codex] [--since 7d] [--limit 20] [--all] [--json]` | Sessions, most recent first; `--all` includes ones in which nothing happened |
 | `sessions show <id> [--json]` | One session and its timeline |
 | `sessions export <id> [-o file]` | A session's events as JSON Lines |
 | `sessions delete <id>` | Delete one session |

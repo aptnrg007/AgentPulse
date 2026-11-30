@@ -7,9 +7,10 @@ import type { Sessions as Data } from "../types/api";
 export function Sessions() {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
+  const [all, setAll] = useState(false);
   const query = useDeferredValue(search);
   const { selected } = useAgents();
-  const value = useApi<Data>(`/api/sessions?${withAgent({ q: query, status }, selected)}`);
+  const value = useApi<Data>(`/api/sessions?${withAgent({ q: query, status, ...(all ? { all: "1" } : {}) }, selected)}`);
   return (
     <Card title="Sessions">
       <div className="filters">
@@ -21,6 +22,9 @@ export function Sessions() {
           <option value="ended">Ended</option>
           <option value="abandoned">Abandoned</option>
         </select>
+        <label>
+          <input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> Show empty sessions
+        </label>
       </div>
       <Async value={value}>
         {(d) =>

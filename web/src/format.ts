@@ -35,7 +35,13 @@ export function sessionDuration(s: Session): string {
   return duration(Date.parse(s.ended_at ?? s.last_event_at) - Date.parse(s.started_at));
 }
 
-export const shortId = (id: string) => id.slice(id.indexOf(":") + 1).slice(0, 8);
+/** The start of a session's own ID: enough to tell sessions apart. */
+export const shortId = (id: string) => {
+  const own = id.slice(id.indexOf(":") + 1);
+  // A version 7 UUID, as Codex uses, begins with the time.
+  const timeOrdered = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(own);
+  return own.slice(0, timeOrdered ? 13 : 8);
+};
 
 export const allTokens = (t: Totals) =>
   t.input_tokens + t.output_tokens + t.cache_read_tokens + t.cache_write_tokens;
