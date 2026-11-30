@@ -231,7 +231,9 @@ Counters are incremented only when the event insert actually inserted a row (che
 
 # v0.2: several providers
 
-Approved plan. Codex first, then Google's Antigravity CLI, then Grok Build. No
+Approved plan. v0.2 delivers Claude Code and Codex. **Antigravity CLI and Grok
+Build moved to v0.3** (decided with the user, 2026-11-30): neither is installed,
+and both need recordings first. No
 Gemini CLI adapter: Google's docs say it was replaced by Antigravity CLI for free
 and Google One users. Agent Client Protocol is rejected for Grok: it drives
 sessions, and passive observation is not documented. Only recorded behaviour
@@ -243,8 +245,8 @@ counts; documentation is a lead.
 ## P0 — Record real payloads
 
 - [x] **P0.1 Recorder.** `agentpulse hook record <provider> [--reply JSON]`: writes the payload to `$AGENTPULSE_HOME/raw/<provider>/<event>/`, with every string redacted first, and the names of the provider's environment variables. Exit 0; stdout only what `--reply` says. A script prints each provider's registration.
-- [ ] **P0.2 Recordings.** Human step: upgrade Codex, install Antigravity (`agy`) and Grok Build, run the scripted sessions.
-- [ ] **P0.3 Fixtures and findings.** Anonymize into `internal/provider/<id>/testdata/<version>/`; write `docs/providers/<name>.md`. Answer: neutral stdout per event (Antigravity especially); token semantics against a total; trust; whether Grok runs Claude's hooks and how its payload is told apart.
+- [x] **P0.2 Recordings.** Codex only; Antigravity and Grok moved to v0.3.
+- [x] **P0.3 Fixtures and findings** (Codex only). Anonymize into `internal/provider/<id>/testdata/<version>/`; write `docs/providers/<name>.md`. Answer: neutral stdout per event (Antigravity especially); token semantics against a total; trust; whether Grok runs Claude's hooks and how its payload is told apart.
 
 ## P1 — Provider architecture
 
@@ -252,7 +254,7 @@ counts; documentation is a lead.
 - [x] **P1.2** `internal/provider` with a static registry; Claude behind it; one shared hook pipeline; `install`, `status` and `doctor` by provider.
 - [x] **P1.3** Grok guard: `hook claude` records nothing for a Grok payload. Built from xAI's documentation; P0.3 must confirm it on a real session.
 - AC: existing tests and golden files pass unchanged; a v0.1.0 install still records. Met: golden files are unchanged and a v0.1.0 binary upgraded in place kept recording. Test code changed only where functions moved or `Run` gained its provider.
-- Left until a second provider needs it: the Claude field names in `security.Capture` (P3), the telemetry parser in `serve` (P5), `Reply` (P3 or P4).
+- Left until a second provider needs it: the Claude field names in `security.Capture` (P3), the telemetry parser in `serve` (v0.3, with Grok), `Reply` (when an agent needs one).
 
 ## P2 — Schema v1, database, capabilities
 
@@ -272,7 +274,7 @@ Decided with the user (2026-11-29): one machine, the user's own; nothing is sent
 off it. Prompt text is stored, redacted, with a setting to turn that off.
 Approved. The CLAUDE.md changes below are applied; each applies to the code once its task lands.
 
-Order from here: A1, A2, P3, A3, A4, then P4, P5, P6, P7.
+Order from here: A1, A2, P3, A3, A4, then P6, P7. (P4 and P5 moved to v0.3.)
 
 ## A1 — One-command install and inventory
 
@@ -320,19 +322,6 @@ Order from here: A1, A2, P3, A3, A4, then P4, P5, P6, P7.
 - [ ] **P3.4** A live session with the installed hooks. Partly done 2026-11-30: install, approval, the VS Code extension, shell calls and usage work; a failed command looks like a success. Still to see: an approval and denial, `apply_patch`, an interrupt, a subagent and `/compact`; correct what differs.
 - Later: warn, block and notices for Codex.
 
-## P4 — Antigravity CLI
-
-`~/.gemini/config/hooks.json`, one named entry. **Gate:** no registration until a
-neutral reply is proven; never a decision; without one, `PreToolUse` is left out.
-No tokens, tool output or session end. `lastUserInput` is dropped unless prompts
-are captured.
-
-## P5 — Grok Build (go/no-go from P0)
-
-`~/.grok/hooks/agentpulse.json`; usage from its OpenTelemetry logs (alpha).
-The database allows a token count to be unknown; the Go fields are plain
-numbers, and must become optional if Grok leaves one out.
-
 ## P6 — Dashboard
 
 Provider filter and badges, comparison, usage by provider and model. A value a
@@ -346,4 +335,30 @@ provider does not report shows as "not reported", never 0.
 Per-provider docs and `make e2e PROVIDER=…`; the user tags v0.2.0.
 
 **⏸ STOP after each milestone for review.**
+
+# v0.3: more agents (not started)
+
+Moved from v0.2. Each needs the agent installed and real payloads recorded before
+any code. P0's open questions for them: the neutral reply (Antigravity
+especially), token counts, trust, and whether Grok runs Claude's hooks and how
+its payload is told apart. The Grok guard on `hook claude` ships in v0.2,
+unconfirmed.
+
+## Antigravity CLI
+
+`~/.gemini/config/hooks.json`, one named entry. **Gate:** no registration until a
+neutral reply is proven; never a decision; without one, `PreToolUse` is left out.
+No tokens, tool output or session end. `lastUserInput` is dropped unless prompts
+are captured.
+
+## Grok Build (go/no-go from its recordings)
+
+`~/.grok/hooks/agentpulse.json`; usage from its OpenTelemetry logs (alpha).
+The database allows a token count to be unknown; the Go fields are plain
+numbers, and must become optional if Grok leaves one out.
+
+Also to check, from their documentation only: GitHub Copilot in VS Code, which
+reads a repository's `.claude/settings*.json` and so might be recorded as Claude
+Code after `install claude --project`; and Cursor, whose permission hooks need a
+decision and so cannot be observed without giving one.
 

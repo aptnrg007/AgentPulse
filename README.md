@@ -6,7 +6,9 @@
 
 Local-first observability, analytics, and security monitoring for AI coding assistants. Track usage, execution activity, costs, and security risks. Claude Code and [Codex](docs/providers/codex.md) are supported.
 
-**Status:** v0.1.0 is being prepared. Sessions, tool activity, token usage, cost estimates and security findings are recorded locally and readable from the command line and a dashboard. Findings are pattern matches, not protection. Nothing is blocked unless you turn on the [prompt policy](docs/security.md#the-prompt-policy). Used with Claude Code 2.1.332 on Linux (WSL2); on macOS only the automated tests have run so far.
+**Status:** v0.2.0 is being prepared. Sessions, tool activity, token usage, cost estimates and security findings are recorded locally and readable from the command line and a dashboard. Findings are pattern matches, not protection. Nothing is blocked unless you turn on the [prompt policy](docs/security.md#the-prompt-policy), which is for Claude Code only.
+
+Tried on Linux (WSL2) with Claude Code 2.1.332, in the terminal and VS Code, and with the Codex 0.172.0 VS Code extension. With Codex, a failed command is not yet told apart from a successful one, and file edits, approvals, interrupts and subagents have not been seen in a real session. On macOS only the automated tests have run. Antigravity CLI and Grok Build are not supported.
 
 [Install](docs/install.md) · [Privacy](docs/privacy.md) · [Security](docs/security.md) · [Architecture](docs/architecture.md) · [Examples](examples/)
 
