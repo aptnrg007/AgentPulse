@@ -60,7 +60,7 @@ function Dashboard({ live }: { live: boolean }) {
           {link("settings", "Settings")}
         </nav>
         <span className="spacer" />
-        {seen.length > 1 && !sessionId && ["", "sessions", "usage", "security"].includes(page) && (
+        {seen.length > 1 && !sessionId && ["", "sessions", "search", "usage", "security"].includes(page) && (
           <select value={agent} onChange={(e) => setAgent(e.target.value)} aria-label="Agent">
             <option value="">All agents</option>
             {seen.map((a) => <option key={a.info.id} value={a.info.id}>{a.info.name}</option>)}

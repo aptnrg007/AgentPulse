@@ -461,6 +461,21 @@ func TestSeveralAgents(t *testing.T) {
 	if a := agents.Agents[1]; a.Info.ID != "codex" || a.Activity.Sessions != 1 || a.Usage.Requests != 1 || a.Findings != 0 {
 		t.Errorf("codex = %+v", a)
 	}
+	var found searchResponse
+	for agent, want := range map[string]string{"codex": "codex:zzz", "claude_code": "claude_code:aaa"} {
+		get("/api/search?provider="+agent, &found)
+		if len(found.Matches) == 0 {
+			t.Errorf("search %s found nothing", agent)
+		}
+		for _, m := range found.Matches {
+			if m.Event.Provider.Name != agent {
+				t.Errorf("search %s returned %s, wanted %s", agent, m.Event.SessionID, want)
+			}
+		}
+	}
+	if code := get("/api/search?provider=nope", nil); code != 400 {
+		t.Errorf("search with an unknown agent: %d", code)
+	}
 	for _, path := range []string{"/api/usage?provider=nope", "/api/sessions?provider=claude", "/api/overview?provider=x"} {
 		if code := get(path, nil); code != 400 {
 			t.Errorf("%s: %d", path, code)

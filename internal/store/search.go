@@ -20,6 +20,7 @@ type SearchFilter struct {
 	Tool      string
 	Severity  string // events with a finding of this severity
 	Project   string // name, root path or ID
+	Provider  string // an agent's ID
 	SessionID string
 	Since     time.Time
 	Limit     int
@@ -66,6 +67,9 @@ func (s *Store) Search(ctx context.Context, f SearchFilter) ([]Match, error) {
 	}
 	if f.Project != "" {
 		add("(p.name = ? OR p.root_path = ? OR p.id = ?)", f.Project, f.Project, f.Project)
+	}
+	if f.Provider != "" {
+		add("s.provider = ?", f.Provider)
 	}
 	if f.SessionID != "" {
 		add("e.session_id = ?", f.SessionID)

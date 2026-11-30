@@ -1,4 +1,5 @@
 import { useDeferredValue, useState } from "react";
+import { useAgents } from "../agents";
 import { useApi } from "../api";
 import { Async, Card, Empty, Severities } from "../components";
 import { relative, shortId, when } from "../format";
@@ -11,7 +12,9 @@ const none = { q: "", kind: "", tool: "", severity: "", project: "", days: "", s
 export function Search() {
   const [filter, setFilter] = useState(none);
   const query = useDeferredValue(filter);
+  const { selected } = useAgents();
   const params = new URLSearchParams(Object.entries(query).filter(([, v]) => v !== ""));
+  if (selected) params.set("provider", selected);
   const value = useApi<Data>(`/api/search?${params}`);
   // The choices stay on screen while results for a new filter load.
   const [known, setKnown] = useState<Data>();

@@ -483,6 +483,11 @@ func (a *API) search(r *http.Request) (any, error) {
 		Text: q.Get("q"), Kind: event.Kind(q.Get("kind")), Tool: q.Get("tool"),
 		Severity: q.Get("severity"), Project: q.Get("project"), Limit: maxMatches + 1,
 	}
+	agent, err := providerParam(r)
+	if err != nil {
+		return nil, err
+	}
+	filter.Provider = agent
 	if filter.Kind != "" && !slices.Contains(event.Kinds, filter.Kind) {
 		return nil, badRequest("unknown kind")
 	}
