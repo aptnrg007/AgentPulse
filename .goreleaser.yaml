@@ -24,12 +24,14 @@ archives:
     files:
       - LICENSE
       - README.md
+      - CHANGELOG.md
       - SECURITY.md
       - docs/architecture.md
       - docs/event-schema.md
       - docs/install.md
       - docs/privacy.md
       - docs/security.md
+      - docs/providers/*.md
       - examples/*.toml
       - examples/*.json
       - examples/rules/*.toml
