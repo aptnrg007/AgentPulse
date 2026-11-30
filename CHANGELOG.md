@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0 (not yet released)
+## 0.2.0 (2026-11-30)
 
 AgentPulse now observes more than one agent: Claude Code and OpenAI Codex.
 

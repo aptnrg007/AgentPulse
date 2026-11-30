@@ -6,7 +6,7 @@
 
 Local-first observability, analytics, and security monitoring for AI coding assistants. Track usage, execution activity, costs, and security risks. Claude Code and [Codex](docs/providers/codex.md) are supported.
 
-**Status:** v0.2.0 is being prepared. Sessions, tool activity, token usage, cost estimates and security findings are recorded locally and readable from the command line and a dashboard. Findings are pattern matches, not protection. Nothing is blocked unless you turn on the [prompt policy](docs/security.md#the-prompt-policy), which is for Claude Code only.
+**Status:** v0.2.0. Sessions, tool activity, token usage, cost estimates and security findings are recorded locally and readable from the command line and a dashboard. Findings are pattern matches, not protection. Nothing is blocked unless you turn on the [prompt policy](docs/security.md#the-prompt-policy), which is for Claude Code only.
 
 Tried on Linux (WSL2) with Claude Code 2.1.332, in the terminal and VS Code, and with the Codex 0.172.0 VS Code extension. Codex does not yet tell AgentPulse whether a command failed, and a denied action looks like an interrupted one. On macOS only the automated tests have run. Antigravity CLI and Grok Build are not supported.
 
